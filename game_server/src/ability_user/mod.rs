@@ -1,5 +1,6 @@
 use crate::definitions::card::CardSkill;
 use crate::definitions::definitions_container::Definitions;
+use crate::hero::hero_equipment_inventory::EquipmentItem;
 use crate::hero::hero_skill_inventory::SkillData;
 
 
@@ -11,8 +12,8 @@ pub trait AbilityUser
     fn get_mana(&self) -> u16;
     fn get_max_mana(&self, definition: &Definitions) -> u16;
 
-    fn get_intelligence(&self) -> u16;
-    fn get_max_intelligence(&self, definition: &Definitions) -> u16;
+    // fn get_intelligence(&self) -> u16;
+    // fn get_max_intelligence(&self, definition: &Definitions) -> u16;
 
     fn get_stamina(&self) -> u16;
     fn get_max_stamina(&self, definition: &Definitions) -> u16;
@@ -32,11 +33,19 @@ pub trait AbilityUser
 
     fn get_skills(&self) -> &[SkillData];
 
+    fn get_equipment_inventory(&self) -> &[EquipmentItem];
+
     fn get_total_attack(&self, card_id : u32, definition: &Definitions) -> i16
     {
         let mut discarded_summary = String::new();
         self.get_total_attack_with_summary(card_id, definition, &mut discarded_summary)
     }
+
+    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32, summary: &mut String);
+
+    fn substract_defense_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions, summary: &mut String);
+    fn substract_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions, summary: &mut String);
+    fn check_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions) -> bool;
 
     fn get_total_attack_with_summary(&self, card_id : u32, definition: &Definitions, summary: &mut String) -> i16
     {
@@ -119,6 +128,39 @@ pub trait AbilityUser
         summary.push_str(&format!("-- Skill Bonus = {total_points}\n"));
 
         total_points
+    }
+
+    fn get_equipment_bonus(&self, bonus_type : String, definition: &Definitions) -> u16
+    {
+        let mut discarded_summary = String::new();
+        self.get_equipment_bonus_with_summary(bonus_type, definition, &mut discarded_summary)
+    }
+
+    fn get_equipment_bonus_with_summary(&self, bonus_type: String, definition: &Definitions, summary: &mut String) ->  u16
+    {
+        let mut total_bonus = 0u16;
+
+        for equipment_item in self.get_equipment_inventory()
+        {
+            if equipment_item.slot == 0
+            {
+                continue;
+            }
+
+            let Some(equipment_definition) = definition.equipment.get(equipment_item.equipment_definition_id as usize) else { continue; };
+
+            if equipment_definition.bonus_type == bonus_type
+            {
+                total_bonus += equipment_definition.bonus as u16;
+                summary.push_str(&format!(
+                    "   equipment '{}' slot:{} bonus_type:{} bonus:{}\n",
+                    equipment_definition.name, equipment_item.slot, bonus_type, equipment_definition.bonus
+                ));
+            }
+        }
+
+        summary.push_str(&format!("-- Equipment {bonus_type} Bonus = {total_bonus}\n"));
+        total_bonus
     }
 
     fn get_total_defense(&self, definition: &Definitions) -> i16

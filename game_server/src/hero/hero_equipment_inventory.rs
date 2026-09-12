@@ -186,7 +186,7 @@ impl HeroEntity
             // clear the field that was occupied by current_slot
             match current_slot as u32
             {
-                EquipmentSlot::ARMOR            => { self.armor = 0; }
+                EquipmentSlot::ARMOR            => { self.armor = 6; }
                 EquipmentSlot::RIGHT_HAND_WEAPON => { self.right_weapon = 0; }
                 EquipmentSlot::LEFT_HAND_WEAPON  => { self.left_weapon = 0; }
                 EquipmentSlot::DUAL_HAND_WEAPON  => { self.right_weapon = 0; }

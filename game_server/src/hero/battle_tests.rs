@@ -1,4 +1,4 @@
-use crate::{definitions::{Definition, damage_table, definitions_container::Definitions}, map::tetrahedron_id::TetrahedronId};
+use crate::{definitions::definitions_container::Definitions, map::tetrahedron_id::TetrahedronId};
 use super::hero_entity::HeroEntity;
 use crate::mob::mob_entity::MobEntity;
 
@@ -18,6 +18,7 @@ fn make_definitions() -> crate::definitions::definitions_container::Definitions
     use crate::definitions::main_paths::MapPath;
     use crate::definitions::tower_difficulty::TowerDifficulty;
     use crate::definitions::stat_gains::StatGain;
+    use crate::definitions::props_data::PropData;
     use crate::definitions::definitions_container::Definitions;
     use crate::definitions::Definition;
     use std::collections::HashMap;
@@ -43,7 +44,25 @@ fn make_definitions() -> crate::definitions::definitions_container::Definitions
     let mob_progression      = load_csv::<MobProgression>     ("definitions/mob_progression.csv");
     let mobs                 = load_csv::<MobData>            ("definitions/mobs.csv");
     let buffs_by_code        = load_csv::<BuffData>           ("definitions/buffs.csv");
-    let equipment            = load_csv::<Equipment>          ("definitions/equipment.csv");
+    let mut equipment        = load_csv::<Equipment>          ("definitions/equipment.csv");
+    // equipment.csv has no armor with armor_type "at1" yet; add one so test heroes can wear it.
+    equipment.push(Equipment
+    {
+        id: equipment.len() as u32,
+        name: "test_armor_at1".to_owned(),
+        equipment_type: "armor".to_owned(),
+        slot: 1,
+        armor_type: "at1".to_owned(),
+        card_name: "none".to_owned(),
+        bonus_type: "none".to_owned(),
+        bonus: 0,
+        mana_cost: 0,
+        stamina_cost: 0,
+        hp_cost: 0,
+        hit_range_factor: 0.0,
+        store_location: "test".to_owned(),
+        store_cost: 0,
+    });
     let skills_by_id         = load_csv::<Skill>              ("definitions/skills.csv");
     let professions_vec      = load_csv::<Profession>         ("definitions/professions.csv");
     let items                = load_csv::<Item>               ("definitions/items.csv");
@@ -51,6 +70,7 @@ fn make_definitions() -> crate::definitions::definitions_container::Definitions
     let main_paths           = load_csv::<MapPath>            ("definitions/main_paths.csv");
     let towers_difficulty    = load_csv::<TowerDifficulty>    ("definitions/towers_difficulty.csv");
     let armor_types          = load_csv::<crate::definitions::armor_types::ArmorType>("definitions/armor_types.csv");
+    let props                = load_csv::<PropData>            ("definitions/props.csv");
     let mut damage_table = std::collections::HashMap::new();
     for damage_type in crate::definitions::damage_table::DAMAGE_TYPES
     {
@@ -79,7 +99,7 @@ fn make_definitions() -> crate::definitions::definitions_container::Definitions
         character_progression,
         mob_progression,
         mob_progression_by_mob,
-        props: Vec::new(),
+        props,
         main_paths,
         towers_difficulty,
         items,
@@ -130,7 +150,7 @@ fn make_hero(strength: u16, vitality: u16, agility: u16, will: u16, definitions:
         health: 0,
         mana: 0,
         stamina: 0,
-        intelligence: 0,
+        // intelligence: 0,
         level: 1,
         experience: 0,
         available_skill_points: 0,
@@ -147,13 +167,15 @@ fn make_hero(strength: u16, vitality: u16, agility: u16, will: u16, definitions:
 
     hero.max_stats(definitions);
 
+    hero.armor = definitions.equipment.iter()
+        .position(|e| e.armor_type == "at1")
+        .expect("expected an equipment entry with armor_type \"at1\"") as u16;
+
     hero
 }
 
 fn make_mob(mob_definition_id: u16, level: u8, definitions: &Definitions) -> MobEntity
 {
-    use crate::ability_user::AbilityUser;
-
     let mut mob = MobEntity
     {
         mob_id: 1,
@@ -182,7 +204,7 @@ fn make_mob(mob_definition_id: u16, level: u8, definitions: &Definitions) -> Mob
 #[test]
 fn test_warrior_vs_mob()
 {
-    use crate::ability_user::AbilityUser;
+    use crate::gameplay_service::utils::attack;
 
     let definitions = make_definitions();
 
@@ -193,28 +215,19 @@ fn test_warrior_vs_mob()
     let mut attacker = make_hero(ws, wv, wa, ww, &definitions);
     let mut mob = make_mob(1, 0, &definitions);
 
-    println!("before: warrior(str:{ws} agi:{wa}) vs mob(hp:{})", mob.health);
+    let (initial_mana, initial_stamina) = (attacker.mana, attacker.stamina);
 
-    let attack = attacker.get_total_attack(1, &definitions);
-    let defense = mob.get_total_defense(&definitions);
+    println!("before: warrior(str:{ws} agi:{wa} mana:{initial_mana} stamina:{initial_stamina}) vs mob(hp:{})", mob.health);
 
-    let roll = rand::Rng::gen_range(&mut rand::thread_rng(), 1i16..=100);
-    let result = (roll + attack - defense).max(0);
+    let result = attack(&definitions, 1, 0, 0, &mut attacker, &mut mob);
 
-    let card_data = definitions.cards.get(1).unwrap();
-    let damage = damage_table::get_damage(&definitions.damage_table, result, &card_data.damage_type, "at1").unwrap_or((0, 'A'));
-    println!("---- result {result} => {damage:?}");
-    mob.health = mob.health.saturating_sub(damage.0);
-    attacker.mana = attacker.mana.saturating_sub(card_data.mana_cost);
-    attacker.stamina = attacker.stamina.saturating_sub(card_data.stamina_cost);
-
-    println!("after: warrior(str:{ws} agi:{wa}) vs mob — attack:{attack} defense:{defense} roll:{roll} mob_hp:{}", mob.health);
+    println!("after: warrior(str:{ws} agi:{wa} mana:{}/{initial_mana} stamina:{}/{initial_stamina}) vs mob — result:{result} mob_hp:{}", attacker.mana, attacker.stamina, mob.health);
 }
 
 #[test]
 fn test_warrior_vs_tank()
 {
-    use crate::ability_user::AbilityUser;
+    use crate::gameplay_service::utils::attack;
 
     let definitions = make_definitions();
 
@@ -228,26 +241,13 @@ fn test_warrior_vs_tank()
     let mut attacker = make_hero(ws, wv, wa, ww, &definitions);
     let mut defender = make_hero(ts, tv, ta, tw, &definitions);
 
-    println!("before: warrior(str:{ws} agi:{wa}) vs tank(str:{ts} agi:{ta} defender_hp:{}", defender.health);
+    let (initial_mana, initial_stamina) = (attacker.mana, attacker.stamina);
+    let (defender_initial_mana, defender_initial_stamina) = (defender.mana, defender.stamina);
+
+    println!("before: warrior(str:{ws} agi:{wa} mana:{initial_mana} stamina:{initial_stamina}) vs tank(str:{ts} agi:{ta} mana:{defender_initial_mana} stamina:{defender_initial_stamina} defender_hp:{}", defender.health);
 
     // card 1 is punch_1 (strength-based attack)
-    let attack = attacker.get_total_attack(1, &definitions);
-    println!("oB {attack}");
-    let defense = defender.get_total_defense(&definitions);
-    println!("dB {defense}");
+    let result = attack(&definitions, 1, 0, 0, &mut attacker, &mut defender);
 
-    let roll = rand::Rng::gen_range(&mut rand::thread_rng(), 1i16..=100);
-    let result = (roll + attack - defense).max(0);
-
-    let card_data = definitions.cards.get(1).unwrap();
-    let armor = defender.get_armor()
-        .map_or("at1", |i| definitions.equipment[i.equipment_definition_id as usize].armor_type.as_str());
-
-    let damage = damage_table::get_damage(&definitions.damage_table, result, &card_data.damage_type, armor).unwrap_or((0, 'A'));
-    println!("---- result {result} => {damage:?}");
-    defender.health = defender.health.saturating_sub(damage.0);
-    attacker.mana = attacker.mana.saturating_sub(card_data.mana_cost);
-    attacker.stamina = attacker.mana.saturating_sub(card_data.stamina_cost);
-
-    println!("after: warrior(str:{ws} agi:{wa}) vs tank(str:{ts} agi:{ta}) — attack:{attack} defense:{defense} roll:{roll} defender_hp:{}", defender.health);
+    println!("result:{result} -> after: warrior(str:{ws} agi:{wa} mana:{}/{initial_mana} stamina:{}/{initial_stamina}) vs tank(str:{ts} agi:{ta} mana:{}/{defender_initial_mana} stamina:{}/{defender_initial_stamina} hp:{})", attacker.mana, attacker.stamina, defender.mana, defender.stamina, defender.health);
 }

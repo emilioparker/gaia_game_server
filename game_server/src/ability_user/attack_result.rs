@@ -6,6 +6,7 @@ pub const NORMAL_ATTACK_RESULT: u8 = 0;
 pub const BLOCKED_ATTACK_RESULT: u8 = 1;
 pub const MISSED_ATTACK_RESULT: u8 = 2;
 pub const CRITICAL_ATTACK_RESULT: u8 = 3;
+pub const INVALID_ATTACK_RESULT: u8 = 4;
 
 pub const BATTLE_MOB_CHAR: u8 = 0;
 pub const BATTLE_CHAR_MOB: u8 = 1;

@@ -2,6 +2,7 @@
 use rand::rngs::StdRng;
 
 use crate::ability_user::attack_result::BLOCKED_ATTACK_RESULT;
+use crate::ability_user::attack_result::INVALID_ATTACK_RESULT;
 use crate::ability_user::attack_result::MISSED_ATTACK_RESULT;
 use crate::ability_user::attack_result::NORMAL_ATTACK_RESULT;
 use crate::ability_user::AbilityUser;
@@ -9,6 +10,7 @@ use crate::buffs::buff::BuffUser;
 use crate::buffs::buff::BUFF_DEFENSE;
 use crate::buffs::buff::BUFF_STRENGTH;
 use crate::definitions::damage_table;
+use crate::definitions::equipment::BonusType;
 use crate::hero::hero_command::HeroCommand;
 use crate::definitions::definitions_container::Definitions;
 use crate::map::map_entity::MapCommand;
@@ -21,6 +23,14 @@ fn short_type_name<X: ?Sized>() -> &'static str
     full_name.rsplit("::").next().unwrap_or(full_name)
 }
 
+fn log_battle_summary(summary: &str)
+{
+    #[cfg(test)]
+    println!("{summary}");
+    #[cfg(not(test))]
+    cli_log::info!("{summary}");
+}
+
 pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     definitions : &Definitions,
     card_id:u32,
@@ -29,6 +39,13 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     attacker: &mut T,
     target : &mut S) -> u8
 {
+    let valid_attack = attacker.check_attack_cost(card_id, current_time_in_seconds, definitions);
+
+    if !valid_attack
+    {
+        return INVALID_ATTACK_RESULT;
+    }
+
     // --------------- just for the record
     let mut summary = String::new();
     let attacker_type = short_type_name::<T>();
@@ -55,7 +72,12 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     let offensive_bonus = attacker.get_total_attack_with_summary(card_id, definitions, &mut summary);
     attacker.use_buffs(vec![BUFF_STRENGTH], definitions);
 
+
+    attacker.substract_attack_cost(card_id, current_time_in_seconds, definitions, &mut summary);
+
     let skill_bonus = attacker.get_skill_bonus_with_summary(card_id, definitions, &mut summary);
+
+    let equipment_attacker_bonus = attacker.get_equipment_bonus_with_summary(BonusType::ATTACK.to_owned(), definitions, &mut summary);
 
     // --------------- just for the record
     // --------------- just for the record
@@ -66,7 +88,7 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     {
     // --------------- just for the record
         summary.push_str("-- Attack missed, no damage dealt\n=== End Summary ===\n");
-        cli_log::info!("{summary}");
+        log_battle_summary(&summary);
     // --------------- just for the record
         return MISSED_ATTACK_RESULT;
     }
@@ -79,20 +101,26 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     // --------------- just for the record
 
     let defensive_bonus = target.get_total_defense(definitions);
+
     // --------------- just for the record
     summary.push_str(&format!("-- Total defense (from agility) = {defensive_bonus}\n"));
     // --------------- just for the record
 
+    let equipment_defensive_bonus = target.get_equipment_bonus_with_summary(BonusType::DEFENSE.to_owned(),definitions, &mut summary);
+
+    let defense = defensive_bonus + equipment_defensive_bonus as i16;
+
     target.use_buffs(vec![BUFF_DEFENSE], definitions);
+    target.substract_defense_cost(card_id, current_time_in_seconds, definitions, &mut summary);
     // --------------- just for the record
     // summary.push_str("6. Defense buff consumed from target\n");
     // --------------- just for the record
 
-    let attack = attack_roll + offensive_bonus as i32 + skill_bonus as i32;
-    summary.push_str(&format!("-- Attack total = attack({attack_roll}) + offensive_bonus({offensive_bonus}) + skill bonus ({skill_bonus}) = {attack}\n"));
+    let attack = attack_roll + offensive_bonus as i32 + skill_bonus as i32 + equipment_attacker_bonus as i32;
+    summary.push_str(&format!("-- Attack total = attack_roll({attack_roll}) + offensive_bonus({offensive_bonus}) + skill bonus ({skill_bonus}) + equipment bonus ({equipment_defensive_bonus}) = {attack}\n"));
 
-    let attack_result = (attack - defensive_bonus as i32).max(0) as i16;
-    summary.push_str(&format!("-- Attack Result = attack({attack}) - defense({defensive_bonus}) = {attack_result}\n"));
+    let attack_result = (attack - defense as i32).max(0) as i16;
+    summary.push_str(&format!("-- Attack Result = attack({attack}) - defense({defense}) = {attack_result}\n"));
 
     // now we check the weapon vs armor table.
 
@@ -113,7 +141,7 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     if damage_value <= 0
     {
         summary.push_str("-- Damage is negative or 0, attack blocked\n=== End Summary ===\n");
-        cli_log::info!("{summary}");
+        log_battle_summary(&summary);
         return BLOCKED_ATTACK_RESULT;
     }
 
@@ -125,7 +153,7 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     if health == updated_health
     {
         summary.push_str("-- Health unchanged, attack blocked\n=== End Summary ===\n");
-        cli_log::info!("{summary}");
+        log_battle_summary(&summary);
         return BLOCKED_ATTACK_RESULT;
     }
     else
@@ -146,7 +174,7 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
         }
 
         summary.push_str("=== End Summary ===\n");
-        cli_log::info!("{summary}");
+        log_battle_summary(&summary);
         return NORMAL_ATTACK_RESULT;
     }
 }

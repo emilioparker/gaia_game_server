@@ -319,7 +319,7 @@ pub async fn handle_create_hero(context: AppContext, mut req: Request<Body>) ->R
         realm: 0,
         action: 0,
         flags: 0,
-        armor: 0,
+        armor: 6, // basic_clothes
         right_weapon: 0,
         left_weapon: 0,
         inventory : Vec::new(),
@@ -364,7 +364,7 @@ pub async fn handle_create_hero(context: AppContext, mut req: Request<Body>) ->R
         equipment_inventory : Vec::new(),
         skills : Vec::new(),
         inventory_version : 1,
-        armor: 0,
+        armor: 6, // basic_clothes
         right_weapon: 0,
         left_weapon: 0,
         flags:0,
@@ -379,7 +379,7 @@ pub async fn handle_create_hero(context: AppContext, mut req: Request<Body>) ->R
         health: 0,
         mana: 0,
         stamina: 0,
-        intelligence: 0,
+        // intelligence: 0,
         buffs : Vec::new(),
         buffs_summary: [0,0,0,0,0],
         card_id_generator: 0,

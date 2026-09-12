@@ -8,6 +8,7 @@ use crate::ability_user::AbilityUser;
 use crate::buffs::buff::Buff;
 use crate::buffs::buff::BuffUser;
 use crate::definitions::definitions_container::Definitions;
+use crate::definitions::equipment::BonusType;
 use crate::map::tetrahedron_id::TetrahedronId;
 
 use super::hero_card_inventory::CardItem;
@@ -15,7 +16,7 @@ use super::hero_equipment_inventory::EquipmentItem;
 use super::hero_inventory::InventoryItem;
 use super::hero_skill_inventory::SkillData;
 
-pub const HERO_ENTITY_SIZE: usize = 63;
+pub const HERO_ENTITY_SIZE: usize = 61;
 
 pub const DASH_FLAG : u8 = 0b00000001;
 pub const CHAT_FLAG : u8 = 0b00000010;
@@ -77,6 +78,9 @@ pub struct HeroEntity
     pub vitality_stat: u16,
     pub agility_stat: u16,
     pub will_stat: u16,
+
+
+
     pub regeneration_time: u32, // 4 bytes
 
     // 12 bytes
@@ -85,7 +89,7 @@ pub struct HeroEntity
     pub health: u16, // 2 bytes
     pub mana: u16, // 2 bytes
     pub stamina: u16, // 2 bytes
-    pub intelligence: u16, // 2 bytes
+    // pub intelligence: u16, // 2 bytes
 
 
     pub buffs : Vec<Buff>,// this one is not serializable  normally
@@ -139,7 +143,7 @@ impl Clone for HeroEntity
             health: self.health,
             mana: self.mana,
             stamina: self.stamina,
-            intelligence: self.intelligence,
+            // intelligence: self.intelligence,
             buffs: self.buffs.clone(),
             buffs_summary: self.buffs_summary,
             card_id_generator: 0,
@@ -188,7 +192,7 @@ impl HeroEntity
             health: self.health,
             mana: self.mana,
             stamina: self.stamina,
-            intelligence: self.intelligence,
+            // intelligence: self.intelligence,
             buffs: Vec::new(),
             buffs_summary: self.buffs_summary,
             card_id_generator: 0,
@@ -336,10 +340,10 @@ impl HeroEntity
         buffer[offset..end].copy_from_slice(&stamina_bytes);
         offset = end;
 
-        let intelligence_bytes = u16::to_le_bytes(self.intelligence); // 2 bytes
-        end = offset + 2;
-        buffer[offset..end].copy_from_slice(&intelligence_bytes);
-        offset = end;
+        // let intelligence_bytes = u16::to_le_bytes(self.intelligence); // 2 bytes
+        // end = offset + 2;
+        // buffer[offset..end].copy_from_slice(&intelligence_bytes);
+        // offset = end;
 
         // 5 pairs of 1 bytes, 10 bytes
         for buff_id in self.buffs_summary
@@ -415,7 +419,45 @@ impl HeroEntity
         self.health = self.get_max_hp(definitions);
         self.mana = self.get_max_mana(definitions);
         self.stamina = self.get_max_stamina(definitions);
-        self.intelligence = self.get_max_intelligence(definitions);
+        // self.intelligence = self.get_max_intelligence(definitions);
+    }
+
+    // all this should be 1 unit/ second
+    fn get_mana_regeneration_rate(&self, definition: &Definitions) -> f32 
+    {
+        let multiplier = definition.realms.get(self.realm as usize)
+            .map_or(1f32, |d| d.multiplier);
+        let result = (self.will_stat as f32 * 0.4f32 + self.vitality_stat as f32 * 0.2f32 + self.agility_stat as f32 * 0.4f32) * multiplier * 0.01f32;
+        result.round() as f32
+    }
+
+    fn get_stamina_regeneration_rate(&self, definition: &Definitions) -> f32
+    {
+        let multiplier = definition.realms.get(self.realm as usize)
+            .map_or(1f32, |d| d.multiplier);
+        let result = (self.strength_stat as f32 * 0.4f32 + self.vitality_stat as f32 * 0.2f32 + self.agility_stat as f32 * 0.4f32) * multiplier * 0.01f32;
+        result.round() as f32
+    }
+
+    fn get_health_regeneration_rate(&self, definitions: &Definitions) -> f32 
+    {
+        let multiplier = definitions.realms.get(self.realm as usize)
+            .map_or(1f32, |d| d.multiplier);
+        let result = (self.vitality_stat as f32 * 0.6f32 + self.agility_stat as f32 * 0.4f32) * multiplier * 0.01f32;
+        result.round() as f32
+    }
+
+    // sums stamina/mana/health cost of equipped items matching the given bonus type
+    pub fn get_equipment_cost(&self, definitions: &Definitions, bonus_type: &str) -> (u16, u16, u16)
+    {
+        self.equipment_inventory
+            .iter()
+            .filter(|e| e.slot != 0)
+            .filter_map(|e| definitions.equipment.get(e.equipment_definition_id as usize))
+            .filter(|def| def.bonus_type == bonus_type)
+            .fold((0, 0, 0), |(stamina, mana, health), def| {
+                (stamina + def.stamina_cost, mana + def.mana_cost, health + def.hp_cost)
+            })
     }
 
 }
@@ -460,7 +502,70 @@ impl AbilityUser for HeroEntity
 
     fn update_health(&mut self, new_health : u16, _definition: &Definitions) 
     {
+        // we need to get the updated health based on the regeneration time and also update the mana and stamina. All three should be updated.
         self.health = new_health;
+    }
+
+    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32, summary: &mut String)
+    {
+        let last_updated_time = self.regeneration_time; // this one is in seconds
+        // how much time has passed
+        let time_span_since_last_update = current_time_in_seconds.saturating_sub(last_updated_time);
+
+        summary.push_str(&format!(
+            "-- Regenerating stats, time passed: {time_span_since_last_update}s (last update:{last_updated_time} current:{current_time_in_seconds})\n"
+        ));
+
+        if time_span_since_last_update <= 0
+        {
+            return;
+        };
+
+        let current_health = self.health;
+        let max_health = self.get_max_hp(definitions);
+        let health_regeneration_rate = self.get_health_regeneration_rate(definitions); //x hp per second
+
+        let generated_health = time_span_since_last_update as f32 * health_regeneration_rate;
+        let updated_health = current_health
+                                    .saturating_add(generated_health.round() as u16)
+                                    .min(max_health);
+
+        summary.push_str(&format!(
+            "--- Health {current_health} + (rate:{health_regeneration_rate:.2}/s * {time_span_since_last_update}s = {generated_health:.2}) = {updated_health} (max:{max_health})\n"
+        ));
+
+        self.update_health(updated_health, definitions);
+
+        let current_mana = self.mana;
+        let max_mana = self.get_max_mana(definitions);
+        let mana_regeneration_rate = self.get_mana_regeneration_rate(definitions); //x mana per second
+        let generated_mana = time_span_since_last_update as f32 * mana_regeneration_rate;
+        let updated_mana = current_mana
+                        .saturating_add(generated_mana.round() as u16)
+                        .min(max_mana);
+        self.mana = updated_mana;
+
+        summary.push_str(&format!(
+            "--- Mana {current_mana} + (rate:{mana_regeneration_rate:.2}/s * {time_span_since_last_update}s = {generated_mana:.2}) = {} (max:{max_mana})\n",
+            self.mana
+        ));
+
+        let current_stamina = self.stamina;
+        let max_stamina = self.get_max_stamina(definitions);
+        let stamina_regeneration_rate = self.get_stamina_regeneration_rate(definitions); //x stamina per second
+        let generated_stamina = time_span_since_last_update as f32 * stamina_regeneration_rate;
+        let updated_stamina = current_stamina
+                        .saturating_add(generated_stamina.round() as u16)
+                        .min(max_stamina);
+        self.stamina = updated_stamina;
+
+        summary.push_str(&format!(
+            "--- Stamina {current_stamina} + (rate:{stamina_regeneration_rate:.2}/s * {time_span_since_last_update}s = {generated_stamina:.2}) = {} (max:{max_stamina})\n",
+            self.stamina
+        ));
+
+        self.regeneration_time = current_time_in_seconds;
+        summary.push_str("--- No stat actually regenerated this tick, keeping regeneration_time to avoid losing accumulated time\n");
     }
     
     fn get_stats(&self, definition: &Definitions) -> (u16, u16, u16, u16)
@@ -484,28 +589,29 @@ impl AbilityUser for HeroEntity
         self.stamina
     }
     
-    fn get_intelligence(&self) -> u16 
-    {
-        self.intelligence
-    }
+    // fn get_intelligence(&self) -> u16 
+    // {
+    //     self.intelligence
+    // }
     
     fn get_max_mana(&self, definition: &Definitions) -> u16 
     {
         let multiplier = definition.realms.get(self.realm as usize)
             .map_or(1f32, |d| d.multiplier);
 
-        let result = (self.will_stat as f32 * 0.8f32 + self.vitality_stat as f32 * 0.2f32) * multiplier;
+        let result = (self.vitality_stat as f32 * 0.8f32 + self.will_stat as f32 * 0.2f32) * multiplier;
         result.round() as u16
     }
     
-    fn get_max_intelligence(&self, definition: &Definitions) -> u16 
-    {
-        let multiplier = definition.realms.get(self.realm as usize)
-            .map_or(1f32, |d| d.multiplier);
+    // fn get_max_intelligence(&self, definition: &Definitions) -> u16 
+    // {
+    //     let multiplier = definition.realms.get(self.realm as usize)
+    //         .map_or(1f32, |d| d.multiplier);
 
-        let result = self.will_stat as f32 * multiplier;
-        result.round() as u16
-    }
+    //     let result = self.will_stat as f32 * multiplier;
+    //     result.round() as u16
+    // }
+
     
     fn get_max_stamina(&self, definition: &Definitions) -> u16 
     {
@@ -539,6 +645,76 @@ impl AbilityUser for HeroEntity
     fn get_skills(&self) -> &[SkillData]
     {
         &self.skills
+    }
+
+    fn get_equipment_inventory(&self) -> &[EquipmentItem]
+    {
+        &self.equipment_inventory
+    }
+    
+    fn substract_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions, summary: &mut String)
+    {
+        // we need to update mana, health and stamina based on the current time and we need to get each regeneration time.
+
+        self.update_regenerated_stats(definitions, current_time_in_seconds, summary);
+
+        let card_data = definitions.cards.get(card_id as usize).unwrap();
+
+        let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
+            self.get_equipment_cost(definitions, BonusType::ATTACK);
+
+        let mana_before = self.mana;
+        let stamina_before = self.stamina;
+        self.mana = self.mana.saturating_sub(card_data.mana_cost + equipment_mana_cost);
+        self.stamina = self.stamina.saturating_sub(card_data.stamina_cost + equipment_stamina_cost);
+
+        summary.push_str(&format!("-- Aplying attack costs \n"));
+
+        summary.push_str(&format!(
+            "--- Mana {mana_before} - cost {} = {}\n--- Stamina {stamina_before} - cost {} = {}\n",
+            card_data.mana_cost, self.mana, card_data.stamina_cost, self.stamina
+        ));
+    }
+
+    fn substract_defense_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions, summary: &mut String)
+    {
+        // we need to update mana, health and stamina based on the current time and we need to get each regeneration time.
+
+        self.update_regenerated_stats(definitions, current_time_in_seconds, summary);
+
+        let card_data = definitions.cards.get(card_id as usize).unwrap();
+
+        let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
+            self.get_equipment_cost(definitions, BonusType::DEFENSE);
+
+        let mana_before = self.mana;
+        let stamina_before = self.stamina;
+
+
+        // on defense we only apply equipment cost.
+        // maybe on some future the defense cost will also be affected by the card that was used.
+
+        self.mana = self.mana.saturating_sub(equipment_mana_cost);
+        self.stamina = self.stamina.saturating_sub(equipment_stamina_cost);
+
+        summary.push_str(&format!("-- Aplying defense costs \n"));
+
+        summary.push_str(&format!(
+            "--- Mana {mana_before} - cost {} = {}\n--- Stamina {stamina_before} - cost {} = {}\n",
+            equipment_mana_cost, self.mana, equipment_stamina_cost, self.stamina
+        ));
+    }
+    
+    fn check_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions) -> bool
+    {
+        let mut discarded_summary = String::new();
+        self.update_regenerated_stats(definitions, current_time_in_seconds, &mut discarded_summary);
+        let card_data = definitions.cards.get(card_id as usize).unwrap();
+
+        let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
+            self.get_equipment_cost(definitions, BonusType::ATTACK);
+
+        return self.mana >= (card_data.mana_cost + equipment_mana_cost) && self.stamina >= (card_data.stamina_cost + equipment_stamina_cost);
     }
 }
 
@@ -642,7 +818,7 @@ mod tests
             buffs: Vec::new(),
             buffs_summary: [0,0,0,0,0],
             stamina: 0,
-            intelligence: 0,
+            // intelligence: 0,
             card_id_generator: 0,
             equipment_id_generator: 0,
         };
@@ -708,7 +884,7 @@ mod tests
             health: 10,
             mana: 0,
             stamina: 10,
-            intelligence: 0,
+            // intelligence: 0,
             buffs: Vec::new(),
             buffs_summary: [0,0,0,0,0],
             card_id_generator: 0,

@@ -14,7 +14,7 @@ pub struct Card
     pub name: String,
     pub card_type: String,
     pub damage_type: String,
-    pub required_weapon: String,
+    pub required_weapon_type: String,
     pub target_type: String,
 
     #[serde(skip)]
