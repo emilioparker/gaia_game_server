@@ -59,6 +59,10 @@ pub async fn process_movement(
     let vertex_id = i32::from_le_bytes(data[start..end].try_into().unwrap());
     start = end;
 
+    end = start + 1;
+    let path_length = data[start];
+    start = end;
+
     let mut path : [u8;6] = [0,0,0,0,0,0];
     for i in 0..6
     {
@@ -80,6 +84,7 @@ pub async fn process_movement(
         position: position_tile_id,
         second_position: second_position_tile_id,
         vertex_id,
+        path_length,
         path,
     };
 

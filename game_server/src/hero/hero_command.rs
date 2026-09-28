@@ -46,6 +46,7 @@ pub struct HeroMovement
     pub position: TetrahedronId,
     pub second_position: TetrahedronId,
     pub vertex_id: i32,
+    pub path_length: u8,
     pub path: [u8;6],
 }
 

@@ -91,6 +91,12 @@ pub struct HeroEntity
     pub stamina: u16, // 2 bytes
     // pub intelligence: u16, // 2 bytes
 
+    // not serializable, not saved, not sent to clients: leftover fractional regeneration
+    // (< 1 point) carried over between calls to update_regenerated_stats
+    pub temporal_generated_health: f32,
+    pub temporal_generated_mana: f32,
+    pub temporal_generated_stamina: f32,
+
 
     pub buffs : Vec<Buff>,// this one is not serializable  normally
     pub buffs_summary : [u8;5], // this one is serialized but not saved 5 bytes
@@ -144,6 +150,9 @@ impl Clone for HeroEntity
             mana: self.mana,
             stamina: self.stamina,
             // intelligence: self.intelligence,
+            temporal_generated_health: self.temporal_generated_health,
+            temporal_generated_mana: self.temporal_generated_mana,
+            temporal_generated_stamina: self.temporal_generated_stamina,
             buffs: self.buffs.clone(),
             buffs_summary: self.buffs_summary,
             card_id_generator: 0,
@@ -193,6 +202,9 @@ impl HeroEntity
             mana: self.mana,
             stamina: self.stamina,
             // intelligence: self.intelligence,
+            temporal_generated_health: 0f32,
+            temporal_generated_mana: 0f32,
+            temporal_generated_stamina: 0f32,
             buffs: Vec::new(),
             buffs_summary: self.buffs_summary,
             card_id_generator: 0,
@@ -521,17 +533,32 @@ impl AbilityUser for HeroEntity
             return;
         };
 
+        if self.health == 0
+        {
+            summary.push_str(&format!(
+                "-- Regenerating stats, hero is death, can't regenerate stats\n"
+            ));
+            return;
+        }
+
+        // The elapsed time rarely divides evenly into whole regeneration points, so any
+        // leftover fraction (< 1 point) is kept in the temporal_generated_* accumulators
+        // instead of being discarded, and gets applied once it reaches a full point.
+
         let current_health = self.health;
         let max_health = self.get_max_hp(definitions);
         let health_regeneration_rate = self.get_health_regeneration_rate(definitions); //x hp per second
 
-        let generated_health = time_span_since_last_update as f32 * health_regeneration_rate;
+        self.temporal_generated_health += time_span_since_last_update as f32 * health_regeneration_rate;
+        let whole_health = self.temporal_generated_health.trunc();
+        self.temporal_generated_health -= whole_health;
         let updated_health = current_health
-                                    .saturating_add(generated_health.round() as u16)
+                                    .saturating_add(whole_health as u16)
                                     .min(max_health);
 
         summary.push_str(&format!(
-            "--- Health {current_health} + (rate:{health_regeneration_rate:.2}/s * {time_span_since_last_update}s = {generated_health:.2}) = {updated_health} (max:{max_health})\n"
+            "--- Health {current_health} + (rate:{health_regeneration_rate:.2}/s * {time_span_since_last_update}s, whole:{whole_health}, carry:{:.2}) = {updated_health} (max:{max_health})\n",
+            self.temporal_generated_health
         ));
 
         self.update_health(updated_health, definitions);
@@ -539,33 +566,36 @@ impl AbilityUser for HeroEntity
         let current_mana = self.mana;
         let max_mana = self.get_max_mana(definitions);
         let mana_regeneration_rate = self.get_mana_regeneration_rate(definitions); //x mana per second
-        let generated_mana = time_span_since_last_update as f32 * mana_regeneration_rate;
-        let updated_mana = current_mana
-                        .saturating_add(generated_mana.round() as u16)
+
+        self.temporal_generated_mana += time_span_since_last_update as f32 * mana_regeneration_rate;
+        let whole_mana = self.temporal_generated_mana.trunc();
+        self.temporal_generated_mana -= whole_mana;
+        self.mana = current_mana
+                        .saturating_add(whole_mana as u16)
                         .min(max_mana);
-        self.mana = updated_mana;
 
         summary.push_str(&format!(
-            "--- Mana {current_mana} + (rate:{mana_regeneration_rate:.2}/s * {time_span_since_last_update}s = {generated_mana:.2}) = {} (max:{max_mana})\n",
-            self.mana
+            "--- Mana {current_mana} + (rate:{mana_regeneration_rate:.2}/s * {time_span_since_last_update}s, whole:{whole_mana}, carry:{:.2}) = {} (max:{max_mana})\n",
+            self.temporal_generated_mana, self.mana
         ));
 
         let current_stamina = self.stamina;
         let max_stamina = self.get_max_stamina(definitions);
         let stamina_regeneration_rate = self.get_stamina_regeneration_rate(definitions); //x stamina per second
-        let generated_stamina = time_span_since_last_update as f32 * stamina_regeneration_rate;
-        let updated_stamina = current_stamina
-                        .saturating_add(generated_stamina.round() as u16)
+
+        self.temporal_generated_stamina += time_span_since_last_update as f32 * stamina_regeneration_rate;
+        let whole_stamina = self.temporal_generated_stamina.trunc();
+        self.temporal_generated_stamina -= whole_stamina;
+        self.stamina = current_stamina
+                        .saturating_add(whole_stamina as u16)
                         .min(max_stamina);
-        self.stamina = updated_stamina;
 
         summary.push_str(&format!(
-            "--- Stamina {current_stamina} + (rate:{stamina_regeneration_rate:.2}/s * {time_span_since_last_update}s = {generated_stamina:.2}) = {} (max:{max_stamina})\n",
-            self.stamina
+            "--- Stamina {current_stamina} + (rate:{stamina_regeneration_rate:.2}/s * {time_span_since_last_update}s, whole:{whole_stamina}, carry:{:.2}) = {} (max:{max_stamina})\n",
+            self.temporal_generated_stamina, self.stamina
         ));
 
         self.regeneration_time = current_time_in_seconds;
-        summary.push_str("--- No stat actually regenerated this tick, keeping regeneration_time to avoid losing accumulated time\n");
     }
     
     fn get_stats(&self, definition: &Definitions) -> (u16, u16, u16, u16)
@@ -819,6 +849,9 @@ mod tests
             buffs_summary: [0,0,0,0,0],
             stamina: 0,
             // intelligence: 0,
+            temporal_generated_health: 0f32,
+            temporal_generated_mana: 0f32,
+            temporal_generated_stamina: 0f32,
             card_id_generator: 0,
             equipment_id_generator: 0,
         };
@@ -885,6 +918,9 @@ mod tests
             mana: 0,
             stamina: 10,
             // intelligence: 0,
+            temporal_generated_health: 0f32,
+            temporal_generated_mana: 0f32,
+            temporal_generated_stamina: 0f32,
             buffs: Vec::new(),
             buffs_summary: [0,0,0,0,0],
             card_id_generator: 0,

@@ -57,6 +57,8 @@ pub trait AbilityUser
             "   Card details from:  {card_id} factors -> strength:{card_strenght_factor:.2} vitality:{card_vitality_factor:.2} agility:{card_agility_factor:.2} will:{card_will_factor:.2}\n"
         ));
 
+        summary.push_str(&format!("  Bonuses [1-100] => [-10,10]\n"));
+
         let (hero_strength_stat, hero_vitality_stat, hero_agility_stat, hero_will_stat) = self.get_stats(definition);
         let mut total_bonus = 0i16;
 

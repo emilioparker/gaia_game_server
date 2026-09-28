@@ -56,12 +56,12 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     // first we roll
     let attack_roll = roll_d100();
 
-    summary.push_str(&format!("-- Attack roll = {attack_roll}\n"));
+    summary.push_str(&format!("-- Attack roll(0-100 open ended) = {attack_roll}\n"));
 
     // --------------- just for the record
     let (attacker_strength, attacker_vitality, attacker_agility, attacker_will) = attacker.get_stats(definitions);
     summary.push_str(&format!(
-        "-- Attacker stats -> strength:{attacker_strength} vitality:{attacker_vitality} agility:{attacker_agility} will:{attacker_will}\n"
+        "-- Attacker stats (0-100) -> strength:{attacker_strength} vitality:{attacker_vitality} agility:{attacker_agility} will:{attacker_will}\n"
     ));
     // --------------- just for the record
 
@@ -100,6 +100,7 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     ));
     // --------------- just for the record
 
+    summary.push_str(&format!("  Bonuses [1-100] => [-10,10]\n"));
     let defensive_bonus = target.get_total_defense(definitions);
 
     // --------------- just for the record

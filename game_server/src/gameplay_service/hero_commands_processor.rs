@@ -69,6 +69,7 @@ pub async fn process_hero_commands (
                             movement_data.position.clone(),
                             movement_data.second_position.clone(),
                             movement_data.vertex_id,
+                            movement_data.path_length,
                             movement_data.path,
                         ).await;
                     },
@@ -567,6 +568,8 @@ pub async fn respawn(
     }
 }
 
+const MOVEMENT_STAMINA_COST_PER_MOVEMENT_UNIT : u16 = 1;
+
 pub async fn move_character(
     map : &Arc<GameMap>,
     tx_pe_gameplay_longterm : &GaiaSender<HeroEntity>,
@@ -576,6 +579,7 @@ pub async fn move_character(
     pos: TetrahedronId,
     second_pos: TetrahedronId,
     vertex_id: i32,
+    path_length: u8,
     path: [u8;6],
 )
 {
@@ -587,6 +591,20 @@ pub async fn move_character(
     cli_log::info!("move {player_id} from pos {pos} to {second_pos} vertex id {vertex_id} with path {path:?}");
     if let Some(hero_entity) = hero_option
     {
+        // apply any pending regeneration first so the stamina check below is up to date.
+        let mut discarded_summary = String::new();
+        hero_entity.update_regenerated_stats(&map.definitions, current_time_in_seconds, &mut discarded_summary);
+
+        let cost = MOVEMENT_STAMINA_COST_PER_MOVEMENT_UNIT * path_length as u16;
+
+        if hero_entity.get_stamina() < cost
+        {
+            cli_log::info!("player {player_id} doesn't have enough stamina to move");
+            return;
+        }
+
+        let updated_stamina = hero_entity.get_stamina() - cost;
+
         let updated_hero_entity = HeroEntity
         {
             action: hero_command::WALK_ACTION,
@@ -596,6 +614,7 @@ pub async fn move_character(
             vertex_id,
             path,
             time: current_time_in_seconds,
+            stamina: updated_stamina,
             ..hero_entity.clone()
         };
 
