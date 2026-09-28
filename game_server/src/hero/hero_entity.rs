@@ -5,6 +5,7 @@ use bson::oid::ObjectId;
 use rand::rngs::StdRng;
 
 use crate::ability_user::AbilityUser;
+use crate::ability_user::Stats;
 use crate::buffs::buff::Buff;
 use crate::buffs::buff::BuffUser;
 use crate::definitions::definitions_container::Definitions;
@@ -518,15 +519,11 @@ impl AbilityUser for HeroEntity
         self.health = new_health;
     }
 
-    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32, summary: &mut String)
+    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32)
     {
         let last_updated_time = self.regeneration_time; // this one is in seconds
         // how much time has passed
         let time_span_since_last_update = current_time_in_seconds.saturating_sub(last_updated_time);
-
-        summary.push_str(&format!(
-            "-- Regenerating stats, time passed: {time_span_since_last_update}s (last update:{last_updated_time} current:{current_time_in_seconds})\n"
-        ));
 
         if time_span_since_last_update <= 0
         {
@@ -535,9 +532,6 @@ impl AbilityUser for HeroEntity
 
         if self.health == 0
         {
-            summary.push_str(&format!(
-                "-- Regenerating stats, hero is death, can't regenerate stats\n"
-            ));
             return;
         }
 
@@ -556,11 +550,6 @@ impl AbilityUser for HeroEntity
                                     .saturating_add(whole_health as u16)
                                     .min(max_health);
 
-        summary.push_str(&format!(
-            "--- Health {current_health} + (rate:{health_regeneration_rate:.2}/s * {time_span_since_last_update}s, whole:{whole_health}, carry:{:.2}) = {updated_health} (max:{max_health})\n",
-            self.temporal_generated_health
-        ));
-
         self.update_health(updated_health, definitions);
 
         let current_mana = self.mana;
@@ -574,11 +563,6 @@ impl AbilityUser for HeroEntity
                         .saturating_add(whole_mana as u16)
                         .min(max_mana);
 
-        summary.push_str(&format!(
-            "--- Mana {current_mana} + (rate:{mana_regeneration_rate:.2}/s * {time_span_since_last_update}s, whole:{whole_mana}, carry:{:.2}) = {} (max:{max_mana})\n",
-            self.temporal_generated_mana, self.mana
-        ));
-
         let current_stamina = self.stamina;
         let max_stamina = self.get_max_stamina(definitions);
         let stamina_regeneration_rate = self.get_stamina_regeneration_rate(definitions); //x stamina per second
@@ -590,17 +574,18 @@ impl AbilityUser for HeroEntity
                         .saturating_add(whole_stamina as u16)
                         .min(max_stamina);
 
-        summary.push_str(&format!(
-            "--- Stamina {current_stamina} + (rate:{stamina_regeneration_rate:.2}/s * {time_span_since_last_update}s, whole:{whole_stamina}, carry:{:.2}) = {} (max:{max_stamina})\n",
-            self.temporal_generated_stamina, self.stamina
-        ));
-
         self.regeneration_time = current_time_in_seconds;
     }
     
-    fn get_stats(&self, definition: &Definitions) -> (u16, u16, u16, u16)
+    fn get_stats(&self, definition: &Definitions) -> Stats
     {
-        (self.strength_stat, self.vitality_stat, self.agility_stat, self.will_stat)
+        Stats
+        {
+            strength : self.strength_stat,
+            vitality : self.vitality_stat,
+            agility : self.agility_stat,
+            will : self.will_stat,
+        }
     }
 
     // I keep this here, because this might be affected by other things.. like buffs ? Not only that, I need mobs to use the same battle code.
@@ -682,63 +667,42 @@ impl AbilityUser for HeroEntity
         &self.equipment_inventory
     }
     
-    fn substract_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions, summary: &mut String)
+    fn substract_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions)
     {
         // we need to update mana, health and stamina based on the current time and we need to get each regeneration time.
 
-        self.update_regenerated_stats(definitions, current_time_in_seconds, summary);
+        self.update_regenerated_stats(definitions, current_time_in_seconds);
 
         let card_data = definitions.cards.get(card_id as usize).unwrap();
 
         let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
             self.get_equipment_cost(definitions, BonusType::ATTACK);
 
-        let mana_before = self.mana;
-        let stamina_before = self.stamina;
         self.mana = self.mana.saturating_sub(card_data.mana_cost + equipment_mana_cost);
         self.stamina = self.stamina.saturating_sub(card_data.stamina_cost + equipment_stamina_cost);
-
-        summary.push_str(&format!("-- Aplying attack costs \n"));
-
-        summary.push_str(&format!(
-            "--- Mana {mana_before} - cost {} = {}\n--- Stamina {stamina_before} - cost {} = {}\n",
-            card_data.mana_cost, self.mana, card_data.stamina_cost, self.stamina
-        ));
     }
 
-    fn substract_defense_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions, summary: &mut String)
+    fn substract_defense_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions)
     {
         // we need to update mana, health and stamina based on the current time and we need to get each regeneration time.
 
-        self.update_regenerated_stats(definitions, current_time_in_seconds, summary);
+        self.update_regenerated_stats(definitions, current_time_in_seconds);
 
         let card_data = definitions.cards.get(card_id as usize).unwrap();
 
         let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
             self.get_equipment_cost(definitions, BonusType::DEFENSE);
 
-        let mana_before = self.mana;
-        let stamina_before = self.stamina;
-
-
         // on defense we only apply equipment cost.
         // maybe on some future the defense cost will also be affected by the card that was used.
 
         self.mana = self.mana.saturating_sub(equipment_mana_cost);
         self.stamina = self.stamina.saturating_sub(equipment_stamina_cost);
-
-        summary.push_str(&format!("-- Aplying defense costs \n"));
-
-        summary.push_str(&format!(
-            "--- Mana {mana_before} - cost {} = {}\n--- Stamina {stamina_before} - cost {} = {}\n",
-            equipment_mana_cost, self.mana, equipment_stamina_cost, self.stamina
-        ));
     }
     
     fn check_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions) -> bool
     {
-        let mut discarded_summary = String::new();
-        self.update_regenerated_stats(definitions, current_time_in_seconds, &mut discarded_summary);
+        self.update_regenerated_stats(definitions, current_time_in_seconds);
         let card_data = definitions.cards.get(card_id as usize).unwrap();
 
         let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =

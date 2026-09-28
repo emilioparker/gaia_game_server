@@ -592,8 +592,7 @@ pub async fn move_character(
     if let Some(hero_entity) = hero_option
     {
         // apply any pending regeneration first so the stamina check below is up to date.
-        let mut discarded_summary = String::new();
-        hero_entity.update_regenerated_stats(&map.definitions, current_time_in_seconds, &mut discarded_summary);
+        hero_entity.update_regenerated_stats(&map.definitions, current_time_in_seconds);
 
         let cost = MOVEMENT_STAMINA_COST_PER_MOVEMENT_UNIT * path_length as u16;
 
