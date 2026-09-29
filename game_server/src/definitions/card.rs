@@ -56,15 +56,21 @@ impl Definition for Card
             .map(|s| s.to_string())
             .collect();
 
-        self.skill_list = self.skills
-            .split(';')
-            .filter_map(|entry| {
-                let (name, contribution) = entry.split_once(':')?;
-                Some(CardSkill {
-                    name: name.to_string(),
-                    contribution: contribution.parse().unwrap_or(0f32),
-                })
-            })
-            .collect();
+        self.skill_list = parse_skill_list(&self.skills);
     }
+}
+
+// parses entries like "sword_skill:1;bow_skill:0.5"
+pub fn parse_skill_list(skills: &str) -> Vec<CardSkill>
+{
+    skills
+        .split(';')
+        .filter_map(|entry| {
+            let (name, contribution) = entry.split_once(':')?;
+            Some(CardSkill {
+                name: name.to_string(),
+                contribution: contribution.parse().unwrap_or(0f32),
+            })
+        })
+        .collect()
 }

@@ -95,6 +95,11 @@ pub trait AbilityUser
             .get(card_id as usize)
             .map_or(&[] as &[CardSkill], |d| d.skill_list.as_slice());
 
+        self.get_skill_bonus(card_skill_list, definition)
+    }
+
+    fn get_skill_bonus(&self, skill_list : &[CardSkill], definition: &Definitions) -> u16
+    {
         let profession = self.get_profession();
         let mut total_points = 0u16;
 
@@ -102,7 +107,7 @@ pub trait AbilityUser
         {
             let Some(skill_definition) = definition.skills_by_id.get(skill_data.id as usize) else { continue; };
 
-            let Some(card_skill) = card_skill_list.iter().find(|cs| cs.name == skill_definition.name) else { continue; };
+            let Some(card_skill) = skill_list.iter().find(|cs| cs.name == skill_definition.name) else { continue; };
 
             let points = skill_definition.get_skill_cost_and_points_by_id(profession).map_or(0, |c| c.points);
             let contribution = (points as f32 * card_skill.contribution * skill_data.rank as f32).round() as u16;
@@ -132,5 +137,27 @@ pub trait AbilityUser
         }
 
         total_bonus
+    }
+
+    fn get_skill_bonus_for_equipment(&self, bonus_type: String, definition: &Definitions) -> u16
+    {
+        let mut total_points = 0u16;
+
+        for equipment_item in self.get_equipment_inventory()
+        {
+            if equipment_item.slot == 0
+            {
+                continue;
+            }
+
+            let Some(equipment_definition) = definition.equipment.get(equipment_item.equipment_definition_id as usize) else { continue; };
+
+            if equipment_definition.bonus_type == bonus_type
+            {
+                total_points += self.get_skill_bonus(&equipment_definition.skill_list, definition);
+            }
+        }
+
+        total_points
     }
 }

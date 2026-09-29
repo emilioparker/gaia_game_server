@@ -56,6 +56,8 @@ fn make_definitions() -> crate::definitions::definitions_container::Definitions
         card_name: "none".to_owned(),
         bonus_type: "none".to_owned(),
         bonus: 0,
+        skills: String::new(),
+        skill_list: Vec::new(),
         mana_cost: 0,
         stamina_cost: 0,
         hp_cost: 0,

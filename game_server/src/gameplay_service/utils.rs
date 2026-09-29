@@ -46,44 +46,37 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
         will : get_stat_bonus(stats.will),
     };
 
-    let offensive_bonus = attacker.get_offensive_bonus(card_id, stat_bonuses, definitions);
-    attacker.use_buffs(vec![BUFF_STRENGTH], definitions);
-
-    attacker.substract_attack_cost(card_id, current_time_in_seconds, definitions);
-
-    let skill_bonus = attacker.get_skill_bonus_for_card(card_id, definitions);
-
-    let equipment_attacker_bonus = attacker.get_equipment_bonus(BonusType::ATTACK.to_owned(), definitions);
-
     if missed == 1
     {
         return MISSED_ATTACK_RESULT;
     }
 
-    let target_stats = target.get_stats(definitions);
-    let defensive_bonus = get_stat_bonus(target_stats.agility);
-
-    let equipment_defensive_bonus = target.get_equipment_bonus(BonusType::DEFENSE.to_owned(),definitions);
-
-    let defense = defensive_bonus + equipment_defensive_bonus as i16;
+    attacker.use_buffs(vec![BUFF_STRENGTH], definitions);
+    attacker.substract_attack_cost(card_id, current_time_in_seconds, definitions);
+    let offensive_bonus = attacker.get_offensive_bonus(card_id, stat_bonuses, definitions);
+    let card_skill_bonus_total = attacker.get_skill_bonus_for_card(card_id, definitions);
+    let equipment_attacker_bonus = attacker.get_equipment_bonus(BonusType::ATTACK.to_owned(), definitions);
+    let equipment_skill_attacker_bonus = attacker.get_skill_bonus_for_equipment(BonusType::ATTACK.to_owned(), definitions);
+    let attack = attack_roll + offensive_bonus as i32 + card_skill_bonus_total as i32 + equipment_attacker_bonus as i32 + equipment_skill_attacker_bonus as i32;
 
     target.use_buffs(vec![BUFF_DEFENSE], definitions);
     target.substract_defense_cost(card_id, current_time_in_seconds, definitions);
+    let target_stats = target.get_stats(definitions);
+    let defensive_bonus = get_stat_bonus(target_stats.agility);
+    let equipment_defensive_bonus = target.get_equipment_bonus(BonusType::DEFENSE.to_owned(),definitions);
+    let equipment_skill_defensive_bonus = target.get_skill_bonus_for_equipment(BonusType::DEFENSE.to_owned(), definitions);
+    let defense = defensive_bonus + equipment_defensive_bonus as i16 + equipment_skill_defensive_bonus as i16;
 
-    let attack = attack_roll + offensive_bonus as i32 + skill_bonus as i32 + equipment_attacker_bonus as i32;
+
 
     let attack_result = (attack - defense as i32).max(0) as i16;
 
     // now we check the weapon vs armor table.
 
     let card_data = definitions.cards.get(card_id as usize).unwrap();
-
     // we need the defender armor type
-
     let armor_type = target.get_armor_type( definitions);
-
     let damage_result = damage_table::get_damage(&definitions.damage_table, attack_result, &card_data.damage_type, &armor_type).unwrap_or((0, 'A'));
-
     let damage_value = damage_result.0;
 
     if damage_value <= 0

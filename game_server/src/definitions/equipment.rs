@@ -1,4 +1,5 @@
 use super::Definition;
+use super::card::{parse_skill_list, CardSkill};
 
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct Equipment
@@ -13,6 +14,11 @@ pub struct Equipment
 
     pub bonus_type: String,
     pub bonus: u32,
+
+    pub skills: String,
+
+    #[serde(skip)]
+    pub skill_list: Vec<CardSkill>,
 
     pub mana_cost: u16,
     pub stamina_cost: u16,
@@ -34,5 +40,6 @@ impl Definition for Equipment
 {
     fn fill_details(&mut self)
     {
+        self.skill_list = parse_skill_list(&self.skills);
     }
 }
