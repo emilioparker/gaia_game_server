@@ -1,8 +1,8 @@
 id,name,equipment_type,slot,armor_type,card_name,bonus_target,bonus,skills,weight,mana_cost,stamina_cost,hp_cost,hit_range_factor,store_location,store_cost
 0,bare_fist,none,0,none,punch_1,attack,0,,0,0,0,0,1.0,weapons,5
-1,basic_sword,sword,2,none,strike_1,attack,5,sword_skill:1,30,0,50,0,1.0,weapons_swords,5
-2,basic_bow,bow,4,none,basic_arrow,attack,5,bow_skill:1,5,0,25,0,1.0,weapons_bows,5
-3,basic_staff,staff,4,none,mana_burst,attack,5,staff_skill:1,3,5,5,0,1.0,weapons_staffs,5
-4,basic_shield,shield,3,none,none,defense,5,shield_skill:1,50,0,50,0,0,weapons_shields,5
+1,basic_sword,sword,2,none,strike_1,attack,5,sword_skill:1;sword_stamina_usage_reduction:1,30,0,50,0,1.0,weapons_swords,5
+2,basic_bow,bow,4,none,basic_arrow,attack,5,bow_skill:1;bow_stamina_usage_reduction:1,5,0,25,0,1.0,weapons_bows,5
+3,basic_staff,staff,4,none,mana_burst,attack,5,staff_skill:1;staff_stamina_usage_reduction:1,3,5,5,0,1.0,weapons_staffs,5
+4,basic_shield,shield,3,none,none,defense,5,shield_skill:1;shield_stamina_usage_reduction:1,50,0,50,0,0,weapons_shields,5
 5,basic_cape,armor,1,at2,none,defense,1,,2,0,5,0,0,armor_cloth,5
 6,basic_clothes,armor,1,at1,none,defense,1,,1,0,5,0,0,armor_cloth,1

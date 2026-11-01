@@ -1,5 +1,6 @@
-use crate::definitions::card::CardSkill;
+use crate::definitions::skills::SkillAffinity;
 use crate::definitions::definitions_container::Definitions;
+use crate::definitions::skills::BonusTarget;
 use crate::hero::hero_equipment_inventory::EquipmentItem;
 use crate::hero::hero_skill_inventory::SkillData;
 
@@ -89,16 +90,16 @@ pub trait AbilityUser
         total_bonus
     }
 
-    fn get_skill_bonus_for_card(&self, card_id : u32, definition: &Definitions) -> u16
+    fn get_skill_bonus_for_card(&self, card_id : u32, bonus_target : &str, definition: &Definitions) -> u16
     {
         let card_skill_list = definition.cards
             .get(card_id as usize)
-            .map_or(&[] as &[CardSkill], |d| d.skill_list.as_slice());
+            .map_or(&[] as &[SkillAffinity], |d| d.skill_list.as_slice());
 
-        self.get_skill_bonus(card_skill_list, definition)
+        self.get_skill_bonus(bonus_target ,card_skill_list, definition)
     }
 
-    fn get_skill_bonus(&self, skill_list : &[CardSkill], definition: &Definitions) -> u16
+    fn get_skill_bonus(&self, bonus_target: &str, skill_list : &[SkillAffinity], definition: &Definitions) -> u16
     {
         let profession = self.get_profession();
         let mut total_points = 0u16;
@@ -107,17 +108,22 @@ pub trait AbilityUser
         {
             let Some(skill_definition) = definition.skills_by_id.get(skill_data.id as usize) else { continue; };
 
-            let Some(card_skill) = skill_list.iter().find(|cs| cs.name == skill_definition.name) else { continue; };
+            let Some(skill) = skill_list.iter().find(|cs| cs.name == skill_definition.name) else { continue; };
+
+            if skill_definition.bonus_target != bonus_target { continue;}
 
             let points = skill_definition.get_skill_cost_and_points_by_id(profession).map_or(0, |c| c.points);
-            let contribution = (points as f32 * card_skill.contribution * skill_data.rank as f32).round() as u16;
+            let contribution = (points as f32 * skill.weight * skill_data.rank as f32).round() as u16;
             total_points += contribution;
         }
 
         total_points
     }
 
-    fn get_equipment_bonus(&self, bonus_type: String, definition: &Definitions) ->  u16
+    // Podrias llegar a pensar, por que no solo usar la lista de skills, bueno, es por que los puntos no viene del rango del skill, es mas. Ese skill no esta en la lista de skills
+    // aunque seria chivo que el arma tuviera sus skills y se pudiera upgradear
+    // podria tener una afinidad al fuego y mejorarla y aumentar el ataque... 
+    fn get_equipment_bonus(&self, bonus_target: String, definition: &Definitions) ->  u16
     {
         let mut total_bonus = 0u16;
 
@@ -130,7 +136,7 @@ pub trait AbilityUser
 
             let Some(equipment_definition) = definition.equipment.get(equipment_item.equipment_definition_id as usize) else { continue; };
 
-            if equipment_definition.bonus_target == bonus_type
+            if equipment_definition.bonus_target == bonus_target
             {
                 total_bonus += equipment_definition.bonus as u16;
             }
@@ -139,7 +145,7 @@ pub trait AbilityUser
         total_bonus
     }
 
-    fn get_skill_bonus_for_equipment(&self, bonus_type: String, definition: &Definitions) -> u16
+    fn get_skill_bonus_for_equipment(&self, bonus_target: &str, definition: &Definitions) -> u16
     {
         let mut total_points = 0u16;
 
@@ -152,10 +158,7 @@ pub trait AbilityUser
 
             let Some(equipment_definition) = definition.equipment.get(equipment_item.equipment_definition_id as usize) else { continue; };
 
-            if equipment_definition.bonus_target == bonus_type
-            {
-                total_points += self.get_skill_bonus(&equipment_definition.skill_list, definition);
-            }
+            total_points += self.get_skill_bonus(bonus_target, &equipment_definition.skill_list, definition);
         }
 
         total_points

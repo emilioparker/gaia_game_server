@@ -2,6 +2,28 @@ use std::collections::HashMap;
 use super::Definition;
 
 #[derive(Debug, Clone)]
+pub struct SkillAffinity
+{
+    pub name: String,
+    pub weight: f32,
+}
+
+// parses entries like "sword_skill:1;bow_skill:0.5"
+pub fn parse_skill_affinities(skills: &str) -> Vec<SkillAffinity>
+{
+    skills
+        .split(';')
+        .filter_map(|entry| {
+            let (name, weight) = entry.split_once(':')?;
+            Some(SkillAffinity {
+                name: name.to_string(),
+                weight: weight.parse().unwrap_or(0f32),
+            })
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone)]
 pub struct SkillCostAndPoints
 {
     pub points: u16,
