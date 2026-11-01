@@ -1,4 +1,6 @@
-use crate::definitions::skills::SkillAffinity;
+use std::collections::HashMap;
+
+use crate::definitions::skills::{Skill, SkillAffinity};
 use crate::definitions::definitions_container::Definitions;
 use crate::definitions::skills::BonusTarget;
 use crate::hero::hero_equipment_inventory::EquipmentItem;
@@ -118,6 +120,22 @@ pub trait AbilityUser
         }
 
         total_points
+    }
+
+    fn get_ability_use_skill_summary(&self, definition: &Definitions) -> HashMap<String, (&str, u16)>
+    {
+        let mut summary = HashMap::new();
+
+        let profession = self.get_profession();
+        for skill_data in self.get_skills()
+        {
+            let Some(skill_definition) = definition.skills_by_id.get(skill_data.id as usize) else { continue; };
+            let points = skill_definition.get_skill_cost_and_points_by_id(profession).map_or(0, |c| c.points);
+            let contribution = points * skill_data.rank as u16;
+            summary.insert(skill_definition.name.to_owned(), (BonusTarget::parse(&skill_definition.bonus_target), contribution));
+        }
+
+        summary
     }
 
     // Podrias llegar a pensar, por que no solo usar la lista de skills, bueno, es por que los puntos no viene del rango del skill, es mas. Ese skill no esta en la lista de skills

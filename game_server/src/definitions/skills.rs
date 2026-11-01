@@ -62,6 +62,20 @@ impl BonusTarget
     pub const DEFENSE: &'static str = "defense";
     pub const STAMINA: &'static str = "stamina";
     pub const SPEED: &'static str = "speed";
+    pub const NONE: &'static str = "none";
+
+    // maps a string to its matching static bonus target, NONE if it doesn't match any
+    pub fn parse(value: &str) -> &'static str
+    {
+        match value
+        {
+            Self::ATTACK => Self::ATTACK,
+            Self::DEFENSE => Self::DEFENSE,
+            Self::STAMINA => Self::STAMINA,
+            Self::SPEED => Self::SPEED,
+            _ => Self::NONE,
+        }
+    }
 }
 
 impl Skill
