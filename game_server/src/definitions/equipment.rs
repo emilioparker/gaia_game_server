@@ -1,5 +1,5 @@
 use super::Definition;
-use super::skills::{parse_skill_affinities, SkillAffinity};
+use super::skills::{parse_skill_affinities, BonusTarget, SkillAffinity};
 
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct Equipment
@@ -11,7 +11,7 @@ pub struct Equipment
     pub armor_type: String,
     pub card_name:String, // the card gives the properties when using the basic attack
 
-    pub bonus_target: String,
+    pub bonus_target: BonusTarget,
     pub bonus: u32,
 
     pub skills: String,

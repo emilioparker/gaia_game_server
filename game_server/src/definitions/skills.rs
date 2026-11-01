@@ -44,7 +44,7 @@ pub struct Skill
 {
     pub id: u32,
     pub name: String,
-    pub bonus_target: String,
+    pub bonus_target: BonusTarget,
     pub initiate: String,
     pub tank: String,
     pub warrior: String,
@@ -55,26 +55,59 @@ pub struct Skill
     pub profession_costs_by_id: Vec<SkillCostAndPoints>,
 }
 
-pub struct BonusTarget(pub &'static str);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BonusTarget
+{
+    Attack,
+    Defense,
+    Stamina,
+    Speed,
+    None,
+}
+
 impl BonusTarget
 {
-    pub const ATTACK: &'static str = "attack";
-    pub const DEFENSE: &'static str = "defense";
-    pub const STAMINA: &'static str = "stamina";
-    pub const SPEED: &'static str = "speed";
-    pub const NONE: &'static str = "none";
-
-    // maps a string to its matching static bonus target, NONE if it doesn't match any
-    pub fn parse(value: &str) -> &'static str
+    // maps a string to its matching bonus target, None if it doesn't match any
+    pub fn parse(value: &str) -> BonusTarget
     {
         match value
         {
-            Self::ATTACK => Self::ATTACK,
-            Self::DEFENSE => Self::DEFENSE,
-            Self::STAMINA => Self::STAMINA,
-            Self::SPEED => Self::SPEED,
-            _ => Self::NONE,
+            "attack" => BonusTarget::Attack,
+            "defense" => BonusTarget::Defense,
+            "stamina" => BonusTarget::Stamina,
+            "speed" => BonusTarget::Speed,
+            _ => BonusTarget::None,
         }
+    }
+
+    pub fn as_str(&self) -> &'static str
+    {
+        match self
+        {
+            BonusTarget::Attack => "attack",
+            BonusTarget::Defense => "defense",
+            BonusTarget::Stamina => "stamina",
+            BonusTarget::Speed => "speed",
+            BonusTarget::None => "none",
+        }
+    }
+}
+
+impl std::fmt::Display for BonusTarget
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result
+    {
+        f.write_str(self.as_str())
+    }
+}
+
+// lets csv definitions deserialize straight into the enum, unknown values become None
+impl<'de> serde::Deserialize<'de> for BonusTarget
+{
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error>
+    {
+        let value = String::deserialize(deserializer)?;
+        Ok(BonusTarget::parse(&value))
     }
 }
 

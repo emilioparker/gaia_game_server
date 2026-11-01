@@ -54,7 +54,7 @@ fn make_definitions() -> crate::definitions::definitions_container::Definitions
         slot: 1,
         armor_type: "at1".to_owned(),
         card_name: "none".to_owned(),
-        bonus_target: "none".to_owned(),
+        bonus_target: crate::definitions::skills::BonusTarget::None,
         bonus: 0,
         skills: String::new(),
         skill_list: Vec::new(),

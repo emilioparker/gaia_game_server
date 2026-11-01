@@ -157,13 +157,13 @@ impl BattleReport
         }
 
         writeln!(f, "         attacker equipment:")?;
-        write_equipment(f, &self.attacker_equipment, BonusTarget::ATTACK, definitions)?;
+        write_equipment(f, &self.attacker_equipment, BonusTarget::Attack, definitions)?;
 
         writeln!(f, "Defense: agility {} ({:+}) + equip {} + equip skill {} = {}",
             self.target_agility, self.defensive_bonus,
             self.equipment_defense_bonus, self.equipment_skill_defense_bonus, self.defense_total)?;
         writeln!(f, "         target equipment:")?;
-        write_equipment(f, &self.target_equipment, BonusTarget::DEFENSE, definitions)?;
+        write_equipment(f, &self.target_equipment, BonusTarget::Defense, definitions)?;
 
         writeln!(f, "Net    : {} | damage type '{}' vs armor '{}' -> {} ({})",
             self.attack_result, self.damage_type, self.armor_type, self.damage_value, self.damage_code)?;
@@ -194,7 +194,7 @@ fn format_skills(skill_list : &[SkillAffinity]) -> String
 
 // equipment is listed as (equipment_definition_id, slot); only items whose bonus type
 // matches the one being used contribute to the roll
-fn write_equipment(f : &mut String, equipment : &[(u16, u8)], bonus_target : &str, definitions : &Definitions) -> fmt::Result
+fn write_equipment(f : &mut String, equipment : &[(u16, u8)], bonus_target : BonusTarget, definitions : &Definitions) -> fmt::Result
 {
     if equipment.is_empty()
     {
@@ -275,9 +275,9 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     attacker.use_buffs(vec![BUFF_STRENGTH], definitions);
     attacker.substract_attack_cost(card_id, current_time_in_seconds, definitions);
     let offensive_bonus = attacker.get_offensive_bonus(card_id, stat_bonuses, definitions);
-    let card_skill_bonus_total = attacker.get_skill_bonus_for_card(card_id,BonusTarget::ATTACK,  definitions);
-    let equipment_attacker_bonus = attacker.get_equipment_bonus(BonusTarget::ATTACK.to_owned(), definitions);
-    let equipment_skill_attacker_bonus = attacker.get_skill_bonus_for_equipment(BonusTarget::ATTACK, definitions);
+    let card_skill_bonus_total = attacker.get_skill_bonus_for_card(card_id,BonusTarget::Attack,  definitions);
+    let equipment_attacker_bonus = attacker.get_equipment_bonus(BonusTarget::Attack, definitions);
+    let equipment_skill_attacker_bonus = attacker.get_skill_bonus_for_equipment(BonusTarget::Attack, definitions);
     let attack = attack_roll + offensive_bonus as i32 + card_skill_bonus_total as i32 + equipment_attacker_bonus as i32 + equipment_skill_attacker_bonus as i32;
     report.offensive_bonus = offensive_bonus;
     report.card_skill_bonus = card_skill_bonus_total;
@@ -289,8 +289,8 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     target.substract_defense_cost(card_id, current_time_in_seconds, definitions);
     let target_stats = target.get_stats(definitions);
     let defensive_bonus = get_stat_bonus(target_stats.agility);
-    let equipment_defensive_bonus = target.get_equipment_bonus(BonusTarget::DEFENSE.to_owned(),definitions);
-    let equipment_skill_defensive_bonus = target.get_skill_bonus_for_equipment(BonusTarget::DEFENSE, definitions);
+    let equipment_defensive_bonus = target.get_equipment_bonus(BonusTarget::Defense,definitions);
+    let equipment_skill_defensive_bonus = target.get_skill_bonus_for_equipment(BonusTarget::Defense, definitions);
     let defense = defensive_bonus + equipment_defensive_bonus as i16 + equipment_skill_defensive_bonus as i16;
     report.target_agility = target_stats.agility;
     report.defensive_bonus = defensive_bonus;

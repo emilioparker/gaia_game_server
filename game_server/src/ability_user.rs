@@ -92,7 +92,7 @@ pub trait AbilityUser
         total_bonus
     }
 
-    fn get_skill_bonus_for_card(&self, card_id : u32, bonus_target : &str, definition: &Definitions) -> u16
+    fn get_skill_bonus_for_card(&self, card_id : u32, bonus_target : BonusTarget, definition: &Definitions) -> u16
     {
         let card_skill_list = definition.cards
             .get(card_id as usize)
@@ -101,7 +101,7 @@ pub trait AbilityUser
         self.get_skill_bonus(bonus_target ,card_skill_list, definition)
     }
 
-    fn get_skill_bonus(&self, bonus_target: &str, skill_list : &[SkillAffinity], definition: &Definitions) -> u16
+    fn get_skill_bonus(&self, bonus_target: BonusTarget, skill_list : &[SkillAffinity], definition: &Definitions) -> u16
     {
         let profession = self.get_profession();
         let mut total_points = 0u16;
@@ -122,7 +122,7 @@ pub trait AbilityUser
         total_points
     }
 
-    fn get_ability_use_skill_summary(&self, definition: &Definitions) -> HashMap<String, (&str, u16)>
+    fn get_ability_use_skill_summary(&self, definition: &Definitions) -> HashMap<String, (BonusTarget, u16)>
     {
         let mut summary = HashMap::new();
 
@@ -132,7 +132,7 @@ pub trait AbilityUser
             let Some(skill_definition) = definition.skills_by_id.get(skill_data.id as usize) else { continue; };
             let points = skill_definition.get_skill_cost_and_points_by_id(profession).map_or(0, |c| c.points);
             let contribution = points * skill_data.rank as u16;
-            summary.insert(skill_definition.name.to_owned(), (BonusTarget::parse(&skill_definition.bonus_target), contribution));
+            summary.insert(skill_definition.name.to_owned(), (skill_definition.bonus_target, contribution));
         }
 
         summary
@@ -141,7 +141,7 @@ pub trait AbilityUser
     // Podrias llegar a pensar, por que no solo usar la lista de skills, bueno, es por que los puntos no viene del rango del skill, es mas. Ese skill no esta en la lista de skills
     // aunque seria chivo que el arma tuviera sus skills y se pudiera upgradear
     // podria tener una afinidad al fuego y mejorarla y aumentar el ataque... 
-    fn get_equipment_bonus(&self, bonus_target: String, definition: &Definitions) ->  u16
+    fn get_equipment_bonus(&self, bonus_target: BonusTarget, definition: &Definitions) ->  u16
     {
         let mut total_bonus = 0u16;
 
@@ -163,7 +163,7 @@ pub trait AbilityUser
         total_bonus
     }
 
-    fn get_skill_bonus_for_equipment(&self, bonus_target: &str, definition: &Definitions) -> u16
+    fn get_skill_bonus_for_equipment(&self, bonus_target: BonusTarget, definition: &Definitions) -> u16
     {
         let mut total_points = 0u16;
 

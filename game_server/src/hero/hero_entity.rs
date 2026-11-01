@@ -461,7 +461,7 @@ impl HeroEntity
     }
 
     // sums stamina/mana/health cost of equipped items matching the given bonus type
-    pub fn get_equipment_cost(&self, definitions: &Definitions, bonus_type: &str) -> (u16, u16, u16)
+    pub fn get_equipment_cost(&self, definitions: &Definitions, bonus_type: BonusTarget) -> (u16, u16, u16)
     {
         self.equipment_inventory
             .iter()
@@ -676,7 +676,7 @@ impl AbilityUser for HeroEntity
         let card_data = definitions.cards.get(card_id as usize).unwrap();
 
         let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
-            self.get_equipment_cost(definitions, BonusTarget::ATTACK);
+            self.get_equipment_cost(definitions, BonusTarget::Attack);
 
         self.mana = self.mana.saturating_sub(card_data.mana_cost + equipment_mana_cost);
         self.stamina = self.stamina.saturating_sub(card_data.stamina_cost + equipment_stamina_cost);
@@ -691,7 +691,7 @@ impl AbilityUser for HeroEntity
         let card_data = definitions.cards.get(card_id as usize).unwrap();
 
         let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
-            self.get_equipment_cost(definitions, BonusTarget::DEFENSE);
+            self.get_equipment_cost(definitions, BonusTarget::Defense);
 
         // on defense we only apply equipment cost.
         // maybe on some future the defense cost will also be affected by the card that was used.
@@ -706,7 +706,7 @@ impl AbilityUser for HeroEntity
         let card_data = definitions.cards.get(card_id as usize).unwrap();
 
         let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
-            self.get_equipment_cost(definitions, BonusTarget::ATTACK);
+            self.get_equipment_cost(definitions, BonusTarget::Attack);
 
         return self.mana >= (card_data.mana_cost + equipment_mana_cost) && self.stamina >= (card_data.stamina_cost + equipment_stamina_cost);
     }
