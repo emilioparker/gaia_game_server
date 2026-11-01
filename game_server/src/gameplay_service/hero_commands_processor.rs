@@ -776,7 +776,7 @@ pub async fn attack_character(
         let mut attacker = attacker.clone();
         let mut defender = defender.clone();
 
-        let result = super::utils::attack::<HeroEntity, HeroEntity>(&map.definitions, card_id, current_time_in_seconds, missed, &mut attacker, &mut defender);
+        let result = super::battle::attack::<HeroEntity, HeroEntity>(&map.definitions, card_id, current_time_in_seconds, missed, &mut attacker, &mut defender).result;
 
         attacker.version += 1;
         defender.version += 1;

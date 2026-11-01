@@ -31,6 +31,7 @@ use game_server::definitions::stat_bonuses::StatBonus;
 use game_server::definitions::stat_gains::StatGain;
 use game_server::definitions::realms::Realm;
 use game_server::definitions::armor_types::ArmorType;
+use game_server::definitions::attribute_tiers::AttributeTier;
 use game_server::definitions::damage_table::DamageTableEntry;
 use game_server::definitions::equipment::Equipment;
 use game_server::definitions::Definition;
@@ -494,6 +495,9 @@ async fn load_definitions() -> (Definitions, DefinitionsData)
     let file_name = format!("armor_types.csv");
     let armor_types_result = load_definition_by_name::<ArmorType>(file_name).await;
 
+    let file_name = format!("attribute_tiers.csv");
+    let attribute_tiers_result = load_definition_by_name::<AttributeTier>(file_name).await;
+
     let mut damage_table: HashMap<String, Vec<DamageTableEntry>> = HashMap::new();
     let mut damage_table_data: HashMap<String, Vec<u8>> = HashMap::new();
     for damage_type in game_server::definitions::damage_table::DAMAGE_TYPES
@@ -562,6 +566,7 @@ async fn load_definitions() -> (Definitions, DefinitionsData)
         stat_gains : stat_gains_result.0,
         realms : realms_result.0,
         armor_types : armor_types_result.0,
+        attribute_tiers : attribute_tiers_result.0,
         damage_table,
     };
 
@@ -585,6 +590,7 @@ async fn load_definitions() -> (Definitions, DefinitionsData)
         stat_gains_data: stat_gains_result.1,
         realms_data: realms_result.1,
         armor_types_data: armor_types_result.1,
+        attribute_tiers_data: attribute_tiers_result.1,
         damage_table_data,
     };
 

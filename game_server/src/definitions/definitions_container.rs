@@ -19,6 +19,7 @@ use super::stat_gains::StatGain;
 use super::realms::Realm;
 use super::tower_difficulty::TowerDifficulty;
 use super::armor_types::ArmorType;
+use super::attribute_tiers::AttributeTier;
 use super::damage_table::DamageTableEntry;
 
 
@@ -47,6 +48,7 @@ pub struct Definitions
     pub stat_gains : Vec<StatGain>,
     pub realms : Vec<Realm>,
     pub armor_types : Vec<ArmorType>,
+    pub attribute_tiers : Vec<AttributeTier>,
     pub damage_table : HashMap<String, Vec<DamageTableEntry>>,
 }
 
@@ -71,5 +73,6 @@ pub struct DefinitionsData
     pub stat_gains_data : Vec<u8>,
     pub realms_data : Vec<u8>,
     pub armor_types_data : Vec<u8>,
+    pub attribute_tiers_data : Vec<u8>,
     pub damage_table_data : HashMap<String, Vec<u8>>,
 }

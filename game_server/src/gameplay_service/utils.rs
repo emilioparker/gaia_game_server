@@ -1,115 +1,14 @@
 
 use rand::rngs::StdRng;
 
-use crate::ability_user::attack_result::BLOCKED_ATTACK_RESULT;
-use crate::ability_user::attack_result::INVALID_ATTACK_RESULT;
-use crate::ability_user::attack_result::MISSED_ATTACK_RESULT;
 use crate::ability_user::attack_result::NORMAL_ATTACK_RESULT;
 use crate::ability_user::AbilityUser;
-use crate::ability_user::StatBonuses;
 use crate::buffs::buff::BuffUser;
-use crate::buffs::buff::BUFF_DEFENSE;
-use crate::buffs::buff::BUFF_STRENGTH;
-use crate::definitions::damage_table;
-use crate::definitions::equipment::BonusType;
 use crate::hero::hero_command::HeroCommand;
 use crate::definitions::definitions_container::Definitions;
 use crate::map::map_entity::MapCommand;
 use crate::mob::mob_command::MobCommand;
 use crate::tower::TowerCommand;
-
-pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
-    definitions : &Definitions,
-    card_id:u32,
-    current_time_in_seconds: u32,
-    missed:u8,
-    attacker: &mut T,
-    target : &mut S) -> u8
-{
-    let valid_attack = attacker.check_attack_cost(card_id, current_time_in_seconds, definitions);
-
-    if !valid_attack
-    {
-        return INVALID_ATTACK_RESULT;
-    }
-
-    // first we roll
-    let attack_roll = roll_d100();
-
-    let stats = attacker.get_stats(definitions);
-    let get_stat_bonus = |stat : u16| definitions.stat_bonus_table.get(stat as usize).map_or(0, |b| b.bonus);
-    let stat_bonuses = StatBonuses
-    {
-        strength : get_stat_bonus(stats.strength),
-        vitality : get_stat_bonus(stats.vitality),
-        agility : get_stat_bonus(stats.agility),
-        will : get_stat_bonus(stats.will),
-    };
-
-    if missed == 1
-    {
-        return MISSED_ATTACK_RESULT;
-    }
-
-    attacker.use_buffs(vec![BUFF_STRENGTH], definitions);
-    attacker.substract_attack_cost(card_id, current_time_in_seconds, definitions);
-    let offensive_bonus = attacker.get_offensive_bonus(card_id, stat_bonuses, definitions);
-    let card_skill_bonus_total = attacker.get_skill_bonus_for_card(card_id, definitions);
-    let equipment_attacker_bonus = attacker.get_equipment_bonus(BonusType::ATTACK.to_owned(), definitions);
-    let equipment_skill_attacker_bonus = attacker.get_skill_bonus_for_equipment(BonusType::ATTACK.to_owned(), definitions);
-    let attack = attack_roll + offensive_bonus as i32 + card_skill_bonus_total as i32 + equipment_attacker_bonus as i32 + equipment_skill_attacker_bonus as i32;
-
-    target.use_buffs(vec![BUFF_DEFENSE], definitions);
-    target.substract_defense_cost(card_id, current_time_in_seconds, definitions);
-    let target_stats = target.get_stats(definitions);
-    let defensive_bonus = get_stat_bonus(target_stats.agility);
-    let equipment_defensive_bonus = target.get_equipment_bonus(BonusType::DEFENSE.to_owned(),definitions);
-    let equipment_skill_defensive_bonus = target.get_skill_bonus_for_equipment(BonusType::DEFENSE.to_owned(), definitions);
-    let defense = defensive_bonus + equipment_defensive_bonus as i16 + equipment_skill_defensive_bonus as i16;
-
-
-
-    let attack_result = (attack - defense as i32).max(0) as i16;
-
-    // now we check the weapon vs armor table.
-
-    let card_data = definitions.cards.get(card_id as usize).unwrap();
-    // we need the defender armor type
-    let armor_type = target.get_armor_type( definitions);
-    let damage_result = damage_table::get_damage(&definitions.damage_table, attack_result, &card_data.damage_type, &armor_type).unwrap_or((0, 'A'));
-    let damage_value = damage_result.0;
-
-    if damage_value <= 0
-    {
-        return BLOCKED_ATTACK_RESULT;
-    }
-
-    let health = target.get_health();
-    let updated_health = health.saturating_sub(damage_value as u16);
-    target.update_health(updated_health, definitions);
-
-    if health == updated_health
-    {
-        return BLOCKED_ATTACK_RESULT;
-    }
-    else
-    {
-        if let Some(skill) = definitions.cards.get(card_id as usize)
-        {
-            let mut random_generator = <StdRng as rand::SeedableRng>::from_entropy();
-            let x =  rand::Rng::gen::<f32>(&mut random_generator);
-            if x <= skill.effect_probability
-            {
-                if let Some(skill_def) = definitions.buffs.get(&skill.buff)
-                {
-                    target.add_buff(skill_def.code, current_time_in_seconds + 10, definitions);
-                }
-            }
-        }
-
-        return NORMAL_ATTACK_RESULT;
-    }
-}
 
 pub fn roll_d100() -> i32
 {

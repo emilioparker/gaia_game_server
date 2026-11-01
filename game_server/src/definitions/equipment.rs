@@ -9,10 +9,9 @@ pub struct Equipment
     pub equipment_type : String,
     pub slot: u32,
     pub armor_type: String,
-    // pub skill: String,
     pub card_name:String, // the card gives the properties when using the basic attack
 
-    pub bonus_type: String,
+    pub bonus_target: String,
     pub bonus: u32,
 
     pub skills: String,
@@ -20,20 +19,16 @@ pub struct Equipment
     #[serde(skip)]
     pub skill_list: Vec<CardSkill>,
 
+    pub weight: u16,
     pub mana_cost: u16,
     pub stamina_cost: u16,
     pub hp_cost: u16,
 
     pub hit_range_factor: f32,
 
+
     pub store_location: String,
     pub store_cost : u16
-}
-pub struct BonusType(pub &'static str);
-impl BonusType 
-{
-    pub const ATTACK: &'static str = "attack";
-    pub const DEFENSE: &'static str = "defense";
 }
 
 impl Definition for Equipment

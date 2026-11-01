@@ -641,7 +641,7 @@ pub async fn cast_mob_from_character(
     {
         let mut attacker = attacker.clone();
         let mut defender = defender.clone();
-        let result = super::utils::attack::<HeroEntity, MobEntity>(&map.definitions, card_id, current_time_in_seconds, missed, &mut attacker, &mut defender);
+        let result = super::battle::attack::<HeroEntity, MobEntity>(&map.definitions, card_id, current_time_in_seconds, missed, &mut attacker, &mut defender).result;
 
         attacker.version += 1;
         defender.version += 1;
@@ -790,7 +790,7 @@ pub async fn cast_hero_from_mob(
     {
         let mut attacker = attacker.clone();
         let mut defender = defender.clone();
-        let result = super::utils::attack::<MobEntity, HeroEntity>(&map.definitions, card_id, current_time_in_seconds, missed, &mut attacker, &mut defender);
+        let result = super::battle::attack::<MobEntity, HeroEntity>(&map.definitions, card_id, current_time_in_seconds, missed, &mut attacker, &mut defender).result;
 
         attacker.version += 1;
         defender.version += 1;

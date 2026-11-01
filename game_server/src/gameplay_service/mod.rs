@@ -30,6 +30,7 @@ use self::utils::get_player_commands_to_execute;
 use self::utils::get_tower_commands_to_execute;
 pub mod data_packer;
 pub mod utils;
+pub mod battle;
 pub mod hero_commands_processor;
 pub mod tile_commands_processor;
 pub mod tower_commands_processor;

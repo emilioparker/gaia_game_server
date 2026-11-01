@@ -54,7 +54,7 @@ fn make_definitions() -> crate::definitions::definitions_container::Definitions
         slot: 1,
         armor_type: "at1".to_owned(),
         card_name: "none".to_owned(),
-        bonus_type: "none".to_owned(),
+        bonus_target: "none".to_owned(),
         bonus: 0,
         skills: String::new(),
         skill_list: Vec::new(),
@@ -62,6 +62,7 @@ fn make_definitions() -> crate::definitions::definitions_container::Definitions
         stamina_cost: 0,
         hp_cost: 0,
         hit_range_factor: 0.0,
+        weight: 0,
         store_location: "test".to_owned(),
         store_cost: 0,
     });
@@ -72,6 +73,7 @@ fn make_definitions() -> crate::definitions::definitions_container::Definitions
     let main_paths           = load_csv::<MapPath>            ("definitions/main_paths.csv");
     let towers_difficulty    = load_csv::<TowerDifficulty>    ("definitions/towers_difficulty.csv");
     let armor_types          = load_csv::<crate::definitions::armor_types::ArmorType>("definitions/armor_types.csv");
+    let attribute_tiers      = load_csv::<crate::definitions::attribute_tiers::AttributeTier>("definitions/attribute_tiers.csv");
     let props                = load_csv::<PropData>            ("definitions/props.csv");
     let mut damage_table = std::collections::HashMap::new();
     for damage_type in crate::definitions::damage_table::DAMAGE_TYPES
@@ -118,6 +120,7 @@ fn make_definitions() -> crate::definitions::definitions_container::Definitions
         stat_gains,
         realms,
         armor_types,
+        attribute_tiers,
         damage_table,
     }
 }
@@ -209,7 +212,7 @@ fn make_mob(mob_definition_id: u16, level: u8, definitions: &Definitions) -> Mob
 #[test]
 fn test_warrior_vs_mob()
 {
-    use crate::gameplay_service::utils::attack;
+    use crate::gameplay_service::battle::attack;
 
     let definitions = make_definitions();
 
@@ -224,7 +227,9 @@ fn test_warrior_vs_mob()
 
     println!("before: warrior(str:{ws} agi:{wa} mana:{initial_mana} stamina:{initial_stamina}) vs mob(hp:{})", mob.health);
 
-    let result = attack(&definitions, 1, 0, 0, &mut attacker, &mut mob);
+    let report = attack(&definitions, 1, 0, 0, &mut attacker, &mut mob);
+    let result = report.result;
+    println!("{}", report.print_report(&definitions));
 
     println!("after: warrior(str:{ws} agi:{wa} mana:{}/{initial_mana} stamina:{}/{initial_stamina}) vs mob — result:{result} mob_hp:{}", attacker.mana, attacker.stamina, mob.health);
 }
@@ -232,7 +237,7 @@ fn test_warrior_vs_mob()
 #[test]
 fn test_warrior_vs_tank()
 {
-    use crate::gameplay_service::utils::attack;
+    use crate::gameplay_service::battle::attack;
 
     let definitions = make_definitions();
 
@@ -252,7 +257,9 @@ fn test_warrior_vs_tank()
     println!("before: warrior(str:{ws} agi:{wa} mana:{initial_mana} stamina:{initial_stamina}) vs tank(str:{ts} agi:{ta} mana:{defender_initial_mana} stamina:{defender_initial_stamina} defender_hp:{}", defender.health);
 
     // card 1 is punch_1 (strength-based attack)
-    let result = attack(&definitions, 1, 0, 0, &mut attacker, &mut defender);
+    let report = attack(&definitions, 1, 0, 0, &mut attacker, &mut defender);
+    let result = report.result;
+    println!("{}", report.print_report(&definitions));
 
     println!("result:{result} -> after: warrior(str:{ws} agi:{wa} mana:{}/{initial_mana} stamina:{}/{initial_stamina}) vs tank(str:{ts} agi:{ta} mana:{}/{defender_initial_mana} stamina:{}/{defender_initial_stamina} hp:{})", attacker.mana, attacker.stamina, defender.mana, defender.stamina, defender.health);
 }

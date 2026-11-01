@@ -130,7 +130,7 @@ pub trait AbilityUser
 
             let Some(equipment_definition) = definition.equipment.get(equipment_item.equipment_definition_id as usize) else { continue; };
 
-            if equipment_definition.bonus_type == bonus_type
+            if equipment_definition.bonus_target == bonus_type
             {
                 total_bonus += equipment_definition.bonus as u16;
             }
@@ -152,7 +152,7 @@ pub trait AbilityUser
 
             let Some(equipment_definition) = definition.equipment.get(equipment_item.equipment_definition_id as usize) else { continue; };
 
-            if equipment_definition.bonus_type == bonus_type
+            if equipment_definition.bonus_target == bonus_type
             {
                 total_points += self.get_skill_bonus(&equipment_definition.skill_list, definition);
             }

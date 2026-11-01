@@ -22,6 +22,7 @@ pub struct Skill
 {
     pub id: u32,
     pub name: String,
+    pub bonus_target: String,
     pub initiate: String,
     pub tank: String,
     pub warrior: String,
@@ -30,6 +31,15 @@ pub struct Skill
     pub profession_costs: HashMap<String, SkillCostAndPoints>,
     #[serde(skip)]
     pub profession_costs_by_id: Vec<SkillCostAndPoints>,
+}
+
+pub struct BonusTarget(pub &'static str);
+impl BonusTarget
+{
+    pub const ATTACK: &'static str = "attack";
+    pub const DEFENSE: &'static str = "defense";
+    pub const STAMINA: &'static str = "stamina";
+    pub const SPEED: &'static str = "speed";
 }
 
 impl Skill
