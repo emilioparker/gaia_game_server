@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::atomic::AtomicU32;
 
@@ -461,16 +462,38 @@ impl HeroEntity
     }
 
     // sums stamina/mana/health cost of equipped items matching the given bonus type
-    pub fn get_equipment_cost(&self, definitions: &Definitions, bonus_type: BonusTarget) -> (u16, u16, u16)
+    pub fn get_equipment_cost(&self, definitions: &Definitions, bonus_type: BonusTarget, skills_summary: &HashMap<String, (BonusTarget, u16)>) -> (u16, u16, u16)
     {
-        self.equipment_inventory
-            .iter()
-            .filter(|e| e.slot != 0)
-            .filter_map(|e| definitions.equipment.get(e.equipment_definition_id as usize))
-            .filter(|def| def.bonus_target == bonus_type)
-            .fold((0, 0, 0), |(stamina, mana, health), def| {
-                (stamina + def.stamina_cost, mana + def.mana_cost, health + def.hp_cost)
-            })
+        let mut stamina: u16 = 0;
+        let mut mana: u16 = 0;
+        let mut health: u16 = 0;
+
+        for equipment in &self.equipment_inventory
+        {
+            if equipment.slot == 0
+            {
+                continue;
+            }
+
+            let Some(def) = definitions.equipment.get(equipment.equipment_definition_id as usize) else
+            {
+                continue;
+            };
+
+            if def.bonus_target != bonus_type
+            {
+                continue;
+            }
+
+            let equipment_skill_mana_cost_reduction_bonus_total = self.get_skill_bonus_for_equipment(BonusTarget::ManaCostReduction, definitions, &skills_summary);
+            let equipment_skill_stamina_cost_reduction_bonus_total = self.get_skill_bonus_for_equipment(BonusTarget::StaminaCostReduction, definitions, &skills_summary);
+
+            stamina += def.stamina_cost.saturating_sub(equipment_skill_stamina_cost_reduction_bonus_total);
+            mana += def.mana_cost.saturating_sub(equipment_skill_mana_cost_reduction_bonus_total);
+            health += def.hp_cost;
+        }
+
+        (stamina, mana, health)
     }
 
 }
@@ -667,7 +690,7 @@ impl AbilityUser for HeroEntity
         &self.equipment_inventory
     }
     
-    fn substract_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions)
+    fn substract_card_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>)
     {
         // we need to update mana, health and stamina based on the current time and we need to get each regeneration time.
 
@@ -675,23 +698,43 @@ impl AbilityUser for HeroEntity
 
         let card_data = definitions.cards.get(card_id as usize).unwrap();
 
-        let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
-            self.get_equipment_cost(definitions, BonusTarget::Attack);
+        let card_skill_mana_cost_reduction_bonus_total = self.get_skill_bonus_for_card(card_id, BonusTarget::ManaCostReduction, definitions, &skills_summary);
+        let card_skill_stamina_cost_reduction_bonus_total = self.get_skill_bonus_for_card(card_id, BonusTarget::StaminaCostReduction, definitions, &skills_summary);
 
-        self.mana = self.mana.saturating_sub(card_data.mana_cost + equipment_mana_cost);
-        self.stamina = self.stamina.saturating_sub(card_data.stamina_cost + equipment_stamina_cost);
+        // 500 puntos y reduce hasta 100, por que 100 ? hay que hacer que dependa del tier del skill
+        // que rayos significa que dependa del tier del skill, da mas detalles para tu yo del futuro!!!, no me acuerdo tanto detalle!
+        // para empezar los skills no tiene tiers
+        let mana_cost_reduction =  (100f32 * card_skill_mana_cost_reduction_bonus_total as f32 / 500f32).round() as u16;
+        let stamina_cost_reduction = (100f32 * card_skill_stamina_cost_reduction_bonus_total as f32 / 500f32).round() as u16;
+
+        self.mana = self.mana.saturating_sub(card_data.mana_cost.saturating_sub(mana_cost_reduction));
+        self.stamina = self.stamina.saturating_sub(card_data.stamina_cost.saturating_sub(stamina_cost_reduction));
     }
 
-    fn substract_defense_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions)
+    fn substract_equipment_attack_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>)
     {
         // we need to update mana, health and stamina based on the current time and we need to get each regeneration time.
 
         self.update_regenerated_stats(definitions, current_time_in_seconds);
 
-        let card_data = definitions.cards.get(card_id as usize).unwrap();
+        let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
+            self.get_equipment_cost(definitions, BonusTarget::Attack, skills_summary);// esto no deberia usar bonus target, es para filtrar equipo.
+
+
+        // let card_data_mana_cost = card_data.mana_cost
+
+        self.mana = self.mana.saturating_sub(equipment_mana_cost);
+        self.stamina = self.stamina.saturating_sub(equipment_stamina_cost);
+    }
+
+    fn substract_equipment_defense_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>)
+    {
+        // we need to update mana, health and stamina based on the current time and we need to get each regeneration time.
+
+        self.update_regenerated_stats(definitions, current_time_in_seconds);
 
         let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
-            self.get_equipment_cost(definitions, BonusTarget::Defense);
+            self.get_equipment_cost(definitions, BonusTarget::Defense, skills_summary);
 
         // on defense we only apply equipment cost.
         // maybe on some future the defense cost will also be affected by the card that was used.
@@ -700,16 +743,17 @@ impl AbilityUser for HeroEntity
         self.stamina = self.stamina.saturating_sub(equipment_stamina_cost);
     }
     
-    fn check_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions) -> bool
-    {
-        self.update_regenerated_stats(definitions, current_time_in_seconds);
-        let card_data = definitions.cards.get(card_id as usize).unwrap();
+    // fn check_attack_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>) -> bool
+    // {
+    //     return false;
+    //     // self.update_regenerated_stats(definitions, current_time_in_seconds);
+    //     // let card_data = definitions.cards.get(card_id as usize).unwrap();
 
-        let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
-            self.get_equipment_cost(definitions, BonusTarget::Attack);
+    //     // let (equipment_stamina_cost, equipment_mana_cost, _equipment_health_cost) =
+    //     //     self.get_equipment_cost(definitions, BonusTarget::Attack, skills_summary);
 
-        return self.mana >= (card_data.mana_cost + equipment_mana_cost) && self.stamina >= (card_data.stamina_cost + equipment_stamina_cost);
-    }
+    //     // return self.mana >= (card_data.mana_cost + equipment_mana_cost) && self.stamina >= (card_data.stamina_cost + equipment_stamina_cost);
+    // }
 }
 
 

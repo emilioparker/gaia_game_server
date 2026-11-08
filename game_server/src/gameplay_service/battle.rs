@@ -244,6 +244,9 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
         return report;
     }
 
+    let attacker_skills_summary = attacker.get_skill_summary(definitions);
+    let target_skills_summary = target.get_skill_summary(definitions);
+
     // first we roll
     let attack_roll = roll_d100();
     report.attack_roll = attack_roll;
@@ -273,24 +276,27 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     }
 
     attacker.use_buffs(vec![BUFF_STRENGTH], definitions);
-    attacker.substract_attack_cost(card_id, current_time_in_seconds, definitions);
+
+    attacker.substract_card_attack_cost(card_id, current_time_in_seconds, definitions, &attacker_skills_summary);
+    attacker.substract_equipment_attack_cost( current_time_in_seconds, definitions, &attacker_skills_summary);
     let offensive_bonus = attacker.get_offensive_bonus(card_id, stat_bonuses, definitions);
-    let card_skill_bonus_total = attacker.get_skill_bonus_for_card(card_id,BonusTarget::Attack,  definitions);
+
+    let card_skill_attack_bonus_total = attacker.get_skill_bonus_for_card(card_id, BonusTarget::Attack, definitions, &attacker_skills_summary);
     let equipment_attacker_bonus = attacker.get_equipment_bonus(BonusTarget::Attack, definitions);
-    let equipment_skill_attacker_bonus = attacker.get_skill_bonus_for_equipment(BonusTarget::Attack, definitions);
-    let attack = attack_roll + offensive_bonus as i32 + card_skill_bonus_total as i32 + equipment_attacker_bonus as i32 + equipment_skill_attacker_bonus as i32;
+    let equipment_skill_attacker_bonus = attacker.get_skill_bonus_for_equipment(BonusTarget::Attack, definitions, &attacker_skills_summary);
+    let attack = attack_roll + offensive_bonus as i32 + card_skill_attack_bonus_total as i32 + equipment_attacker_bonus as i32 + equipment_skill_attacker_bonus as i32;
     report.offensive_bonus = offensive_bonus;
-    report.card_skill_bonus = card_skill_bonus_total;
+    report.card_skill_bonus = card_skill_attack_bonus_total;
     report.equipment_attack_bonus = equipment_attacker_bonus;
     report.equipment_skill_attack_bonus = equipment_skill_attacker_bonus;
     report.attack_total = attack;
 
     target.use_buffs(vec![BUFF_DEFENSE], definitions);
-    target.substract_defense_cost(card_id, current_time_in_seconds, definitions);
+    target.substract_equipment_defense_cost(current_time_in_seconds, definitions, &target_skills_summary);
     let target_stats = target.get_stats(definitions);
     let defensive_bonus = get_stat_bonus(target_stats.agility);
     let equipment_defensive_bonus = target.get_equipment_bonus(BonusTarget::Defense,definitions);
-    let equipment_skill_defensive_bonus = target.get_skill_bonus_for_equipment(BonusTarget::Defense, definitions);
+    let equipment_skill_defensive_bonus = target.get_skill_bonus_for_equipment(BonusTarget::Defense, definitions, &target_skills_summary);
     let defense = defensive_bonus + equipment_defensive_bonus as i16 + equipment_skill_defensive_bonus as i16;
     report.target_agility = target_stats.agility;
     report.defensive_bonus = defensive_bonus;

@@ -60,8 +60,9 @@ pub enum BonusTarget
 {
     Attack,
     Defense,
-    Stamina,
     Speed,
+    ManaCostReduction,
+    StaminaCostReduction,
     None,
 }
 
@@ -74,7 +75,8 @@ impl BonusTarget
         {
             "attack" => BonusTarget::Attack,
             "defense" => BonusTarget::Defense,
-            "stamina" => BonusTarget::Stamina,
+            "stamina_cost_reduction" => BonusTarget::StaminaCostReduction,
+            "mana_cost_reduction" => BonusTarget::ManaCostReduction,
             "speed" => BonusTarget::Speed,
             _ => BonusTarget::None,
         }
@@ -86,7 +88,8 @@ impl BonusTarget
         {
             BonusTarget::Attack => "attack",
             BonusTarget::Defense => "defense",
-            BonusTarget::Stamina => "stamina",
+            BonusTarget::StaminaCostReduction => "stamina_cost_reduction",
+            BonusTarget::ManaCostReduction => "mana_cost_reduction",
             BonusTarget::Speed => "speed",
             BonusTarget::None => "none",
         }

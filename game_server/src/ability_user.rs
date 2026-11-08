@@ -56,9 +56,10 @@ pub trait AbilityUser
 
     fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32);
 
-    fn substract_defense_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions);
-    fn substract_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions);
-    fn check_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions) -> bool;
+    fn substract_equipment_defense_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>);
+    fn substract_card_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>);
+    fn substract_equipment_attack_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>);
+    // fn check_attack_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions ,skills_summary: &HashMap<String, (BonusTarget, u16)>) -> bool;
 
     fn get_offensive_bonus(&self, card_id : u32, stat_bonuses : StatBonuses, definition: &Definitions) -> i16
     {
@@ -92,15 +93,8 @@ pub trait AbilityUser
         total_bonus
     }
 
-    fn get_skill_bonus_for_card(&self, card_id : u32, bonus_target : BonusTarget, definition: &Definitions) -> u16
-    {
-        let card_skill_list = definition.cards
-            .get(card_id as usize)
-            .map_or(&[] as &[SkillAffinity], |d| d.skill_list.as_slice());
-
-        self.get_skill_bonus(bonus_target ,card_skill_list, definition)
-    }
-
+    
+    #[deprecated(note="use the version that receives a skill summary, it is a huge hashmap but it is better")]
     fn get_skill_bonus(&self, bonus_target: BonusTarget, skill_list : &[SkillAffinity], definition: &Definitions) -> u16
     {
         let profession = self.get_profession();
@@ -122,7 +116,7 @@ pub trait AbilityUser
         total_points
     }
 
-    fn get_ability_use_skill_summary(&self, definition: &Definitions) -> HashMap<String, (BonusTarget, u16)>
+    fn get_skill_summary(&self, definition: &Definitions) -> HashMap<String, (BonusTarget, u16)>
     {
         let mut summary = HashMap::new();
 
@@ -136,6 +130,48 @@ pub trait AbilityUser
         }
 
         summary
+    }
+
+    fn get_skill_bonus_for_card(&self, card_id : u32, bonus_target : BonusTarget, definition: &Definitions, summary: &HashMap<String, (BonusTarget, u16)>) -> u16
+    {
+        let card_skill_list = definition.cards
+            .get(card_id as usize)
+            .map_or(&[] as &[SkillAffinity], |d| d.skill_list.as_slice());
+
+        let mut total_points = 0u16;
+        for card_skill in card_skill_list
+        {
+            let Some(skill_data) = summary.get(&card_skill.name) else {continue};
+            if skill_data.0 != bonus_target { continue;}
+
+            total_points += (skill_data.1 as f32 * card_skill.weight).round() as u16;
+        }
+
+        total_points
+    }
+
+    fn get_skill_bonus_for_equipment(&self, bonus_target: BonusTarget, definition: &Definitions, summary: &HashMap<String, (BonusTarget, u16)>) -> u16
+    {
+        let mut total_points = 0u16;
+
+        for equipment_item in self.get_equipment_inventory()
+        {
+            if equipment_item.slot == 0
+            {
+                continue;
+            }
+
+            let Some(equipment_definition) = definition.equipment.get(equipment_item.equipment_definition_id as usize) else { continue; };
+
+            for equipment_skill in &equipment_definition.skill_list
+            {
+                let Some(skill_data) = summary.get(&equipment_skill.name) else {continue};
+                if skill_data.0 != bonus_target { continue;}
+                total_points += (skill_data.1 as f32 * equipment_skill.weight).round() as u16;
+            }
+        }
+
+        total_points
     }
 
     // Podrias llegar a pensar, por que no solo usar la lista de skills, bueno, es por que los puntos no viene del rango del skill, es mas. Ese skill no esta en la lista de skills
@@ -161,24 +197,5 @@ pub trait AbilityUser
         }
 
         total_bonus
-    }
-
-    fn get_skill_bonus_for_equipment(&self, bonus_target: BonusTarget, definition: &Definitions) -> u16
-    {
-        let mut total_points = 0u16;
-
-        for equipment_item in self.get_equipment_inventory()
-        {
-            if equipment_item.slot == 0
-            {
-                continue;
-            }
-
-            let Some(equipment_definition) = definition.equipment.get(equipment_item.equipment_definition_id as usize) else { continue; };
-
-            total_points += self.get_skill_bonus(bonus_target, &equipment_definition.skill_list, definition);
-        }
-
-        total_points
     }
 }
