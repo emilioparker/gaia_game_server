@@ -275,23 +275,22 @@ impl AbilityUser for MobEntity
 
     fn get_equipment_inventory(&self) -> &[crate::hero::hero_equipment_inventory::EquipmentItem] { &[] }
     
-    fn substract_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions) 
+    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32) 
     {
-        // mobs don't need that
     }
     
-    fn check_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions) -> bool 
+    fn get_all_equipment_cost(&mut self, bonus_target : crate::definitions::skills::BonusTarget, definitions: &Definitions, skills_summary: &std::collections::HashMap<String, (crate::definitions::skills::BonusTarget, u16)>) -> crate::ability_user::Cost 
     {
-        return true;
+        crate::ability_user::Cost::default()
     }
     
-    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32)
+    fn get_card_attack_cost(&mut self, card_id : u32, definitions: &Definitions, skills_summary: &std::collections::HashMap<String, (crate::definitions::skills::BonusTarget, u16)>) -> crate::ability_user::Cost 
     {
-        // mobs don't regenerate
+        crate::ability_user::Cost::default()
     }
     
-    fn substract_defense_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions) 
+    fn subtract_defense_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, cost : crate::ability_user::Cost) 
     {
-        // mobs don't need this.
     }
+    
 }

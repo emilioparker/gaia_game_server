@@ -10,6 +10,7 @@ use crate::ability_user::attack_result::INVALID_ATTACK_RESULT;
 use crate::ability_user::attack_result::MISSED_ATTACK_RESULT;
 use crate::ability_user::attack_result::NORMAL_ATTACK_RESULT;
 use crate::ability_user::AbilityUser;
+use crate::ability_user::Cost;
 use crate::ability_user::StatBonuses;
 use crate::buffs::buff::BuffUser;
 use crate::buffs::buff::BUFF_DEFENSE;
@@ -28,6 +29,12 @@ pub struct BattleReport
     pub card_id : u32,
     pub current_time_in_seconds : u32,
     pub missed : u8,
+
+    // attacker resources (after regeneration, before paying the attack)
+    pub attacker_mana_before : u16,
+    pub attacker_stamina_before : u16,
+    pub card_cost : Cost,
+    pub equipment_cost : Cost,
 
     // attacker
     pub attacker_strength : u16,
@@ -114,6 +121,14 @@ impl BattleReport
             writeln!(f, "         skills [{}] | buff '{}' ({:.0}%)",
                 format_skills(&card.skill_list), card.buff, card.effect_probability * 100f32)?;
         }
+
+        writeln!(f, "Cost   : mana {} stamina {} health {} (card) + mana {} stamina {} health {} (equip) = mana {} stamina {} health {}",
+            self.card_cost.mana_cost, self.card_cost.stamina_cost, self.card_cost.health_cost,
+            self.equipment_cost.mana_cost, self.equipment_cost.stamina_cost, self.equipment_cost.health_cost,
+            self.card_cost.mana_cost + self.equipment_cost.mana_cost,
+            self.card_cost.stamina_cost + self.equipment_cost.stamina_cost,
+            self.card_cost.health_cost + self.equipment_cost.health_cost)?;
+        writeln!(f, "         attacker before: mana {} stamina {}", self.attacker_mana_before, self.attacker_stamina_before)?;
 
         if self.result == INVALID_ATTACK_RESULT
         {
@@ -236,15 +251,23 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
         ..Default::default()
     };
 
-    let valid_attack = attacker.check_attack_cost(card_id, current_time_in_seconds, definitions);
+    attacker.update_regenerated_stats(definitions, current_time_in_seconds);
 
+    let attacker_skills_summary = attacker.get_skill_summary(definitions);
+    let card_cost = attacker.get_card_attack_cost(card_id,  definitions, &attacker_skills_summary);
+    let equipment_cost = attacker.get_all_equipment_cost(BonusTarget::Attack, definitions, &attacker_skills_summary);
+    report.attacker_mana_before = attacker.get_mana();
+    report.attacker_stamina_before = attacker.get_stamina();
+    report.card_cost = card_cost;
+    report.equipment_cost = equipment_cost;
+
+    let valid_attack = attacker.get_mana() >= (card_cost.mana_cost + equipment_cost.mana_cost) && attacker.get_stamina() >= (card_cost.stamina_cost + equipment_cost.stamina_cost);
     if !valid_attack
     {
         report.result = INVALID_ATTACK_RESULT;
         return report;
     }
 
-    let attacker_skills_summary = attacker.get_skill_summary(definitions);
     let target_skills_summary = target.get_skill_summary(definitions);
 
     // first we roll
@@ -276,9 +299,6 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     }
 
     attacker.use_buffs(vec![BUFF_STRENGTH], definitions);
-
-    attacker.substract_card_attack_cost(card_id, current_time_in_seconds, definitions, &attacker_skills_summary);
-    attacker.substract_equipment_attack_cost( current_time_in_seconds, definitions, &attacker_skills_summary);
     let offensive_bonus = attacker.get_offensive_bonus(card_id, stat_bonuses, definitions);
 
     let card_skill_attack_bonus_total = attacker.get_skill_bonus_for_card(card_id, BonusTarget::Attack, definitions, &attacker_skills_summary);
@@ -292,7 +312,10 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     report.attack_total = attack;
 
     target.use_buffs(vec![BUFF_DEFENSE], definitions);
-    target.substract_equipment_defense_cost(current_time_in_seconds, definitions, &target_skills_summary);
+
+    let cost = target.get_all_equipment_cost(BonusTarget::Defense, definitions, &target_skills_summary);
+    target.subtract_defense_cost(current_time_in_seconds, definitions, cost);
+
     let target_stats = target.get_stats(definitions);
     let defensive_bonus = get_stat_bonus(target_stats.agility);
     let equipment_defensive_bonus = target.get_equipment_bonus(BonusTarget::Defense,definitions);

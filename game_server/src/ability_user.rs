@@ -26,6 +26,14 @@ pub struct StatBonuses
     pub will : i16,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Cost
+{
+    pub mana_cost : u16,
+    pub stamina_cost : u16,
+    pub health_cost : u16,
+}
+
 pub trait AbilityUser
 {
     fn get_mana(&self) -> u16;
@@ -56,10 +64,9 @@ pub trait AbilityUser
 
     fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32);
 
-    fn substract_equipment_defense_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>);
-    fn substract_card_attack_cost(&mut self, card_id : u32, current_time_in_seconds : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>);
-    fn substract_equipment_attack_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>);
-    // fn check_attack_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions ,skills_summary: &HashMap<String, (BonusTarget, u16)>) -> bool;
+    fn get_all_equipment_cost(&mut self, bonus_target : BonusTarget, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>) -> Cost;
+    fn get_card_attack_cost(&mut self, card_id : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>) -> Cost;
+    fn subtract_defense_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, cost : Cost);
 
     fn get_offensive_bonus(&self, card_id : u32, stat_bonuses : StatBonuses, definition: &Definitions) -> i16
     {
