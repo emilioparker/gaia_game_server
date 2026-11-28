@@ -6,7 +6,8 @@ use rand::rngs::StdRng;
 
 use crate::ability_user::attack_result::BLOCKED_ATTACK_RESULT;
 use crate::ability_user::attack_result::CRITICAL_ATTACK_RESULT;
-use crate::ability_user::attack_result::INVALID_ATTACK_RESULT;
+use crate::ability_user::attack_result::NOT_ENOUGH_MANA_ATTACK_RESULT;
+use crate::ability_user::attack_result::NOT_ENOUGH_STAMINA_ATTACK_RESULT;
 use crate::ability_user::attack_result::MISSED_ATTACK_RESULT;
 use crate::ability_user::attack_result::NORMAL_ATTACK_RESULT;
 use crate::ability_user::AbilityUser;
@@ -130,9 +131,14 @@ impl BattleReport
             self.card_cost.health_cost + self.equipment_cost.health_cost)?;
         writeln!(f, "         attacker before: mana {} stamina {}", self.attacker_mana_before, self.attacker_stamina_before)?;
 
-        if self.result == INVALID_ATTACK_RESULT
+        if self.result == NOT_ENOUGH_MANA_ATTACK_RESULT
         {
-            return writeln!(f, "Attack cost could not be paid");
+            return writeln!(f, "Attack mana cost could not be paid");
+        }
+
+        if self.result == NOT_ENOUGH_STAMINA_ATTACK_RESULT
+        {
+            return writeln!(f, "Attack stamina cost could not be paid");
         }
 
         writeln!(f, "Stats  : str {} ({:+}) vit {} ({:+}) agi {} ({:+}) will {} ({:+})",
@@ -241,6 +247,19 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     attacker: &mut T,
     target : &mut S) -> BattleReport
 {
+    let report = resolve_attack(definitions, card_id, current_time_in_seconds, missed, attacker, target);
+    cli_log::info!("{}", report.print_report(definitions));
+    report
+}
+
+fn resolve_attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
+    definitions : &Definitions,
+    card_id:u32,
+    current_time_in_seconds: u32,
+    missed:u8,
+    attacker: &mut T,
+    target : &mut S) -> BattleReport
+{
     let mut report = BattleReport
     {
         card_id,
@@ -261,10 +280,17 @@ pub fn attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     report.card_cost = card_cost;
     report.equipment_cost = equipment_cost;
 
-    let valid_attack = attacker.get_mana() >= (card_cost.mana_cost + equipment_cost.mana_cost) && attacker.get_stamina() >= (card_cost.stamina_cost + equipment_cost.stamina_cost);
-    if !valid_attack
+    let enough_mana = attacker.get_mana() >= (card_cost.mana_cost + equipment_cost.mana_cost);
+    let enough_stamina = attacker.get_stamina() >= (card_cost.stamina_cost + equipment_cost.stamina_cost);
+    if !enough_mana
     {
-        report.result = INVALID_ATTACK_RESULT;
+        report.result = NOT_ENOUGH_MANA_ATTACK_RESULT;
+        return report;
+    }
+
+    if !enough_stamina
+    {
+        report.result = NOT_ENOUGH_STAMINA_ATTACK_RESULT;
         return report;
     }
 

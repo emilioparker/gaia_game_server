@@ -23,6 +23,8 @@ use crate::map::GameMap;
 use crate::ServerState;
 use crate::buffs::buff::BuffUser;
 
+const MOVEMENT_STAMINA_COST_PER_MOVEMENT_UNIT : u16 = 1;
+
 pub async fn process_hero_commands (
     map : Arc<GameMap>,
     server_state: Arc<ServerState>,
@@ -549,12 +551,16 @@ pub async fn respawn(
     if let Some(hero_entity) = hero_option 
     {
         let hit_points = hero_entity.get_max_hp(&map.definitions);
+        let stamina_points = hero_entity.get_max_stamina(&map.definitions);
+        let mana_points = hero_entity.get_max_mana(&map.definitions);
         cli_log::info!("b-respawn {}", hit_points);
         let updated_hero_entity = HeroEntity 
         {
             action: 0,
             time:0,
             health: hit_points,
+            stamina: stamina_points,
+            mana : mana_points,
             version: hero_entity.version + 1,
             position: respawn_tile_id.clone(),
             second_position : respawn_tile_id,
@@ -568,7 +574,6 @@ pub async fn respawn(
     }
 }
 
-const MOVEMENT_STAMINA_COST_PER_MOVEMENT_UNIT : u16 = 1;
 
 pub async fn move_character(
     map : &Arc<GameMap>,
@@ -791,7 +796,7 @@ pub async fn attack_character(
         let mut attacker = attacker.clone();
         let mut defender = defender.clone();
 
-        let result = super::battle::attack::<HeroEntity, HeroEntity>(&map.definitions, card_id, current_time_in_seconds, missed, &mut attacker, &mut defender).result;
+        let report = super::battle::attack::<HeroEntity, HeroEntity>(&map.definitions, card_id, current_time_in_seconds, missed, &mut attacker, &mut defender);
 
         attacker.version += 1;
         defender.version += 1;
@@ -856,7 +861,7 @@ pub async fn attack_character(
             target_character_id: other_character_id,
             target_mob_id: 0,
             battle_type: BATTLE_CHAR_CHAR,
-            result,
+            result: report.result,
             target_tile_id: TetrahedronId::default(),
         });
 
