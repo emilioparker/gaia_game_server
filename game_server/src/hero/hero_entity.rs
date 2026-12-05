@@ -507,7 +507,7 @@ impl AbilityUser for HeroEntity
         self.health = new_health;
     }
 
-    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32)
+    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32, skills_summary: &HashMap<String, (BonusTarget, u16)>)
     {
         let last_updated_time = self.regeneration_time; // this one is in seconds
         // how much time has passed
@@ -527,11 +527,14 @@ impl AbilityUser for HeroEntity
         // leftover fraction (< 1 point) is kept in the temporal_generated_* accumulators
         // instead of being discarded, and gets applied once it reaches a full point.
 
+
+        let health_regeneration_bonus = skills_summary.get("health_regeneration").map(|skill_data| skill_data.1 as f32 * 0.001f32).unwrap_or_default();
+
         let current_health = self.health;
         let max_health = self.get_max_hp(definitions);
         let health_regeneration_rate = self.get_health_regeneration_rate(definitions); //x hp per second
 
-        self.temporal_generated_health += time_span_since_last_update as f32 * health_regeneration_rate;
+        self.temporal_generated_health += time_span_since_last_update as f32 * (health_regeneration_rate + health_regeneration_bonus);
         let whole_health = self.temporal_generated_health.trunc();
         self.temporal_generated_health -= whole_health;
         let updated_health = current_health
@@ -540,22 +543,26 @@ impl AbilityUser for HeroEntity
 
         self.update_health(updated_health, definitions);
 
+        let mana_regeneration_bonus = skills_summary.get("mana_regeneration").map(|skill_data| skill_data.1 as f32 * 0.001f32).unwrap_or_default();
+
         let current_mana = self.mana;
         let max_mana = self.get_max_mana(definitions);
         let mana_regeneration_rate = self.get_mana_regeneration_rate(definitions); //x mana per second
 
-        self.temporal_generated_mana += time_span_since_last_update as f32 * mana_regeneration_rate;
+        self.temporal_generated_mana += time_span_since_last_update as f32 * (mana_regeneration_rate + mana_regeneration_bonus);
         let whole_mana = self.temporal_generated_mana.trunc();
         self.temporal_generated_mana -= whole_mana;
         self.mana = current_mana
                         .saturating_add(whole_mana as u16)
                         .min(max_mana);
 
+        let stamina_regeneration_bonus = skills_summary.get("stamina_regeneration").map(|skill_data| skill_data.1 as f32 * 0.001f32).unwrap_or_default();
+
         let current_stamina = self.stamina;
         let max_stamina = self.get_max_stamina(definitions);
         let stamina_regeneration_rate = self.get_stamina_regeneration_rate(definitions); //x stamina per second
 
-        self.temporal_generated_stamina += time_span_since_last_update as f32 * stamina_regeneration_rate;
+        self.temporal_generated_stamina += time_span_since_last_update as f32 * (stamina_regeneration_rate + stamina_regeneration_bonus);
         let whole_stamina = self.temporal_generated_stamina.trunc();
         self.temporal_generated_stamina -= whole_stamina;
         self.stamina = current_stamina
@@ -714,9 +721,8 @@ impl AbilityUser for HeroEntity
         Cost { mana_cost, stamina_cost, health_cost }
     }
 
-    fn subtract_defense_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, cost: Cost)
+    fn subtract_defense_cost(&mut self, cost: Cost)
     {
-        self.update_regenerated_stats(definitions, current_time_in_seconds);
         self.mana = self.mana.saturating_sub(cost.mana_cost);
         self.stamina = self.stamina.saturating_sub(cost.stamina_cost);
     }

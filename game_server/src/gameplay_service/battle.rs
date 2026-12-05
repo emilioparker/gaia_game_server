@@ -270,9 +270,9 @@ fn resolve_attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
         ..Default::default()
     };
 
-    attacker.update_regenerated_stats(definitions, current_time_in_seconds);
-
     let attacker_skills_summary = attacker.get_skill_summary(definitions);
+    attacker.update_regenerated_stats(definitions, current_time_in_seconds, &attacker_skills_summary);
+
     let card_cost = attacker.get_card_attack_cost(card_id,  definitions, &attacker_skills_summary);
     let equipment_cost = attacker.get_all_equipment_cost(BonusTarget::Attack, definitions, &attacker_skills_summary);
     report.attacker_mana_before = attacker.get_mana();
@@ -295,6 +295,7 @@ fn resolve_attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
     }
 
     let target_skills_summary = target.get_skill_summary(definitions);
+    target.update_regenerated_stats(definitions, current_time_in_seconds, &target_skills_summary);
 
     // first we roll
     let attack_roll = roll_d100();
@@ -339,8 +340,9 @@ fn resolve_attack<T:AbilityUser+BuffUser, S:AbilityUser+BuffUser>(
 
     target.use_buffs(vec![BUFF_DEFENSE], definitions);
 
+
     let cost = target.get_all_equipment_cost(BonusTarget::Defense, definitions, &target_skills_summary);
-    target.subtract_defense_cost(current_time_in_seconds, definitions, cost);
+    target.subtract_defense_cost(cost);
 
     let target_stats = target.get_stats(definitions);
     let defensive_bonus = get_stat_bonus(target_stats.agility);

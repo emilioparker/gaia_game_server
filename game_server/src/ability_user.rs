@@ -62,11 +62,11 @@ pub trait AbilityUser
 
     fn get_equipment_inventory(&self) -> &[EquipmentItem];
 
-    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32);
+    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32, skills_summary: &HashMap<String, (BonusTarget, u16)>);
 
     fn get_all_equipment_cost(&mut self, bonus_target : BonusTarget, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>) -> Cost;
     fn get_card_attack_cost(&mut self, card_id : u32, definitions: &Definitions, skills_summary: &HashMap<String, (BonusTarget, u16)>) -> Cost;
-    fn subtract_defense_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, cost : Cost);
+    fn subtract_defense_cost(&mut self, cost : Cost);
 
     fn get_offensive_bonus(&self, card_id : u32, stat_bonuses : StatBonuses, definition: &Definitions) -> i16
     {

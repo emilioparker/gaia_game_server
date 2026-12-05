@@ -63,6 +63,9 @@ pub enum BonusTarget
     Speed,
     ManaCostReduction,
     StaminaCostReduction,
+    HealthRegenerationRate,
+    ManaRegenerationRate,
+    StaminaRegenerationRate,
     None,
 }
 
@@ -78,6 +81,9 @@ impl BonusTarget
             "stamina_cost_reduction" => BonusTarget::StaminaCostReduction,
             "mana_cost_reduction" => BonusTarget::ManaCostReduction,
             "speed" => BonusTarget::Speed,
+            "health_regeneration_rate" => BonusTarget::HealthRegenerationRate,
+            "mana_regeneration_rate" => BonusTarget::ManaRegenerationRate,
+            "stamina_regeneration_rate" => BonusTarget::StaminaRegenerationRate,
             _ => BonusTarget::None,
         }
     }
@@ -90,6 +96,9 @@ impl BonusTarget
             BonusTarget::Defense => "defense",
             BonusTarget::StaminaCostReduction => "stamina_cost_reduction",
             BonusTarget::ManaCostReduction => "mana_cost_reduction",
+            BonusTarget::HealthRegenerationRate => "health_regeneration_rate",
+            BonusTarget::ManaRegenerationRate => "mana_regeneration_rate",
+            BonusTarget::StaminaRegenerationRate => "stamina_regeneration_rate",
             BonusTarget::Speed => "speed",
             BonusTarget::None => "none",
         }

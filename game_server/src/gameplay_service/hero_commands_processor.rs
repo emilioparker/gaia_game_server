@@ -596,21 +596,24 @@ pub async fn move_character(
     cli_log::info!("move {player_id} from pos {pos} to {second_pos} vertex id {vertex_id} with path {path:?}");
     if let Some(hero_entity) = hero_option
     {
+        let skills_summary= hero_entity.get_skill_summary(&map.definitions);
         // apply any pending regeneration first so the stamina check below is up to date.
-        hero_entity.update_regenerated_stats(&map.definitions, current_time_in_seconds);
+        hero_entity.update_regenerated_stats(&map.definitions, current_time_in_seconds, &skills_summary);
 
         let cost = MOVEMENT_STAMINA_COST_PER_MOVEMENT_UNIT * path_length as u16;
 
-        let profession = hero_entity.get_profession();
-        let stamina_cost_reduction_percent = hero_entity.get_skills().iter().find_map(|skill_data| 
-        {
-            let Some(skill_definition) = map.definitions.skills_by_id.get(skill_data.id as usize) else { return None; };
-            if skill_definition.name != "movement_stamina_cost_reduction" {return None;}
-            let points = skill_definition.get_skill_cost_and_points_by_id(profession).map_or(0, |c| c.points);
-            let contribution = points * skill_data.rank as u16;
-            let stamina_cost_reduction =  50f32 * contribution as f32 / 500f32;
-            return Some(stamina_cost_reduction);
-        }).unwrap_or(0f32);
+        let stamina_cost_reduction_percent = skills_summary.get("movement_stamina_cost_reduction").map(|skill_data| skill_data.1 as f32 * 50f32 / 500f32).unwrap_or_default();
+
+        // let profession = hero_entity.get_profession();
+        // let stamina_cost_reduction_percent = hero_entity.get_skills().iter().find_map(|skill_data| 
+        // {
+        //     let Some(skill_definition) = map.definitions.skills_by_id.get(skill_data.id as usize) else { return None; };
+        //     if skill_definition.name != "movement_stamina_cost_reduction" {return None;}
+        //     let points = skill_definition.get_skill_cost_and_points_by_id(profession).map_or(0, |c| c.points);
+        //     let contribution = points * skill_data.rank as u16;
+        //     let stamina_cost_reduction =  50f32 * contribution as f32 / 500f32;
+        //     return Some(stamina_cost_reduction);
+        // }).unwrap_or(0f32);
 
 
         let cost = cost.saturating_sub((cost as f32 * stamina_cost_reduction_percent).round() as u16);

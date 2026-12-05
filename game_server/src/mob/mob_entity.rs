@@ -275,7 +275,7 @@ impl AbilityUser for MobEntity
 
     fn get_equipment_inventory(&self) -> &[crate::hero::hero_equipment_inventory::EquipmentItem] { &[] }
     
-    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32) 
+    fn update_regenerated_stats(&mut self, definitions: &Definitions, current_time_in_seconds : u32, skills_summary: &std::collections::HashMap<String, (crate::definitions::skills::BonusTarget, u16)>)
     {
     }
     
@@ -289,7 +289,7 @@ impl AbilityUser for MobEntity
         crate::ability_user::Cost::default()
     }
     
-    fn subtract_defense_cost(&mut self, current_time_in_seconds : u32, definitions: &Definitions, cost : crate::ability_user::Cost) 
+    fn subtract_defense_cost(&mut self, cost : crate::ability_user::Cost) 
     {
     }
     

@@ -12,3 +12,6 @@ id,name,bonus_target,initiate,tank,warrior,mage
 10,shield_stamina_usage_reduction,stamina_cost_reduction,0|2/6,3|2/6,5|3/7,3|5/10
 11,fire_mana_cost_reduction,mana_cost_reduction,0|3/7,1|3/7,1|4/8,4|3/7
 12,movement_stamina_cost_reduction,stamina_cost_reduction,0|4/8,3|4/8,5|3/7,2|6/12
+13,health_regeneration,health_regeneration_rate,0|4/8,5|3/7,3|4/8,2|6/12
+14,mana_regeneration,mana_regeneration_rate,0|3/7,1|3/7,1|4/8,4|3/7
+15,stamina_regeneration,stamina_regeneration_rate,0|4/8,3|4/8,5|3/7,2|6/12
