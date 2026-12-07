@@ -58,8 +58,11 @@ pub async fn process_mob_commands (
                 },
                 mob_command::MobCommand::CastFromMobToMob(data) => 
                 {
-                    let end_time = current_time + data.time as u64;
-                    if data.time == 0
+                    let cast_time = map.definitions.cards.get(data.card_id as usize).map_or(0, |c|c.cast_time);
+                    let total_time = data.travel_time as u64 + cast_time as u64;
+                    let end_time = current_time + data.travel_time as u64 + cast_time as u64;
+
+                    if total_time == 0
                     {
                         cast_mob_from_mob(
                             &map,
@@ -92,7 +95,7 @@ pub async fn process_mob_commands (
                             attacker_hero_id: 0,
                             target_hero_id: 0,
                             card_id: data.card_id,
-                            required_time: data.time,
+                            required_time: total_time as u32,
                             battle_type : BATTLE_MOB_MOB,
                             attacker_mob_id: data.caster_mob_id,
                             target_tile_id: TetrahedronId::default(),
@@ -106,8 +109,11 @@ pub async fn process_mob_commands (
                 },
                 mob_command::MobCommand::CastFromHeroToMob(data) => 
                 {
-                    let end_time = current_time + data.time as u64;
-                    if data.time == 0
+                    let cast_time = map.definitions.cards.get(data.card_id as usize).map_or(0, |c|c.cast_time);
+                    let total_time = data.travel_time as u64 + cast_time as u64;
+                    let end_time = current_time + data.travel_time as u64 + cast_time as u64;
+
+                    if total_time == 0
                     {
                         cast_mob_from_character(
                             &map,
@@ -143,7 +149,7 @@ pub async fn process_mob_commands (
                             attacker_mob_id: 0,
                             target_mob_id: data.target_mob_id,
                             card_id: data.card_id,
-                            required_time: data.time,
+                            required_time: total_time as u32,
                             target_tile_id: TetrahedronId::default(),
                             battle_type : BATTLE_CHAR_MOB,
                         };
@@ -167,8 +173,11 @@ pub async fn process_mob_commands (
                 },
                 mob_command::MobCommand::AttackFromMobToHero(data) => 
                 {
-                    let end_time = current_time + data.time as u64;
-                    if data.time == 0
+                    let cast_time = map.definitions.cards.get(data.card_id as usize).map_or(0, |c|c.cast_time);
+                    let total_time = data.time as u64 + cast_time as u64;
+                    let end_time = current_time + data.time as u64 + cast_time as u64;
+
+                    if total_time == 0
                     {
                         cast_hero_from_mob(
                             &map,
@@ -203,7 +212,7 @@ pub async fn process_mob_commands (
                             attacker_mob_id: data.attacker_mob_id,
                             target_mob_id: 0,
                             card_id: data.card_id,
-                            required_time: data.time,
+                            required_time: total_time as u32,
                             target_tile_id: TetrahedronId::default(),
                             battle_type : BATTLE_MOB_CHAR,
                         };

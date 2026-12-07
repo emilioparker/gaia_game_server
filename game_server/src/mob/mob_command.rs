@@ -24,7 +24,7 @@ pub enum MobCommand
 pub struct MobToMobData 
 {
     pub card_id : u32,
-    pub time : u32,
+    pub travel_time : u32,
     // pub active_effect : u8,
     pub missed : u8,
     pub caster_mob_id : u32,
@@ -38,7 +38,7 @@ pub struct HeroToMobData
 {
     pub hero_id :u16,
     pub card_id : u32,
-    pub time : u32,
+    pub travel_time : u32,
     // pub active_effect : u8,
     pub missed : u8,
     pub target_mob_id : u32,

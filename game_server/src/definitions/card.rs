@@ -30,6 +30,7 @@ pub struct Card
     pub hit_range:f32,
 
     pub hits:u8,
+    pub cast_time:u32,
     pub duration_time:f32,
 
     pub buff:String,

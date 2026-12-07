@@ -35,7 +35,7 @@ pub async fn process(data : &[u8],  channel_mob_tx : &GaiaSender<MobCommand>)
     start = end;
 
     end = start + 4;
-    let required_time = u32::from_le_bytes(data[start..end].try_into().unwrap()); // 4 bytes
+    let travel_time = u32::from_le_bytes(data[start..end].try_into().unwrap()); // 4 bytes
     start = end;
 
     // end = start + 1;
@@ -52,7 +52,7 @@ pub async fn process(data : &[u8],  channel_mob_tx : &GaiaSender<MobCommand>)
     {
         hero_id: player_id,
         card_id,
-        time: required_time,
+        travel_time,
         missed,
         target_mob_id: mob_id,
         target_mob_tile_id: tile_id,

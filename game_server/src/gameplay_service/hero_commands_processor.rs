@@ -111,10 +111,13 @@ pub async fn process_hero_commands (
                     {
                         increase_skill_rank(&map, tx_he_gameplay_longterm, heros_summary, cloned_data.player_id, *skill_id).await;
                     },
-            hero_command::HeroCommandInfo::AttackCharacter(other_player_id, card_id, required_time, active_effect, missed) => 
+            hero_command::HeroCommandInfo::AttackCharacter(other_player_id, card_id, travel_time, active_effect, missed) => 
                     {
-                        let end_time = current_time + *required_time as u64;
-                        if *required_time == 0
+                        let cast_time = map.definitions.cards.get(*card_id as usize).map_or(0, |c|c.cast_time);
+
+                        let total_time = *travel_time as u64 + cast_time as u64;
+                        let end_time = current_time + *travel_time as u64 + cast_time as u64;
+                        if total_time == 0
                         {
                             attack_character(
                                 &map,
@@ -131,9 +134,9 @@ pub async fn process_hero_commands (
                         }
                         else 
                         {
-                            cli_log::info!("------------ required time for hero attack {required_time} current time: {current_time} {card_id}");
+                            cli_log::info!("------------ required time for hero attack {travel_time} {cast_time} current time: {current_time} {end_time} {card_id}");
                             let mut lock = delayed_hero_commands_lock.lock().await;
-                            let info = HeroCommandInfo::AttackCharacter(*other_player_id, *card_id, *required_time, *active_effect, *missed);
+                            let info = HeroCommandInfo::AttackCharacter(*other_player_id, *card_id, *travel_time, *active_effect, *missed);
                             let character_action = HeroCommand { player_id: cloned_data.player_id, info };
                             lock.push((end_time, character_action));
                             drop(lock);
@@ -147,7 +150,7 @@ pub async fn process_hero_commands (
                                 attacker_mob_id: 0,
                                 card_id: *card_id,
                                 target_tile_id: TetrahedronId::default(),
-                                required_time: *required_time,
+                                required_time: total_time as u32,
                                 battle_type: BATTLE_CHAR_CHAR,
                             };
 

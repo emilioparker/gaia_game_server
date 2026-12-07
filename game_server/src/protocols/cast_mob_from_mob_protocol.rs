@@ -45,7 +45,7 @@ pub async fn process(data : &[u8],  channel_mob_tx : &GaiaSender<MobCommand>)
     start = end;
 
     end = start + 4;
-    let required_time = u32::from_le_bytes(data[start..end].try_into().unwrap()); // 4 bytes
+    let trave_time = u32::from_le_bytes(data[start..end].try_into().unwrap()); // 4 bytes
     start = end;
 
     cli_log::info!("-------- mob from mob");
@@ -53,7 +53,7 @@ pub async fn process(data : &[u8],  channel_mob_tx : &GaiaSender<MobCommand>)
     let mob_action = MobCommand::CastFromMobToMob(MobToMobData
     {
         card_id,
-        time: required_time,
+        travel_time: trave_time,
         missed: 0,
         caster_mob_id,
         caster_mob_tile_id: caster_tile_id,
