@@ -39,8 +39,8 @@ pub async fn process(data : &[u8],  channel_character_tx : &GaiaSender<HeroComma
     let missed = data[start]; // 1 bytes
     // start = end;
 
-    let info = HeroCommandInfo::AttackCharacter(other_player_id, card_id, travel_time, active_effect, missed);
-    let map_action = HeroCommand { player_id, info };
+    let info = HeroCommandInfo::AttackHero(other_player_id, card_id, travel_time, active_effect, missed);
+    let map_action = HeroCommand { hero_id: player_id, info };
     
     channel_character_tx.send(map_action).await.unwrap();
 }

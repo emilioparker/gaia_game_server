@@ -182,7 +182,7 @@ pub fn start_server(
             let mut modified_players = modified_players_update_lock.lock().await;
             modified_players.insert(message.hero_id.clone());
 
-            let mut locked_players = map_updater.character.lock().await;
+            let mut locked_players = map_updater.heroes.lock().await;
 
             let old = locked_players.get(&message.hero_id);
             match old 
@@ -212,7 +212,7 @@ pub fn start_server(
             tokio::time::sleep(tokio::time::Duration::from_secs(100)).await;
             let mut modified_player_keys = modified_players_reader_lock.lock().await;
             let modified_heroes = modified_player_keys.len();
-            let locked_players = map_reader.character.lock().await;
+            let locked_players = map_reader.heroes.lock().await;
 
             let mut modified_player_entities = Vec::<HeroEntity>::new();
             for player_id in modified_player_keys.iter()

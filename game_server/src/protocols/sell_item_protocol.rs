@@ -40,7 +40,7 @@ pub async fn process(
 
         let command = HeroCommand
         {
-            player_id,
+            hero_id: player_id,
             info: HeroCommandInfo::SellItem(faction, item_id, item_definition_id, inventory_type, amount)
         };
 

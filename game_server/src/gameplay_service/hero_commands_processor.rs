@@ -49,7 +49,7 @@ pub async fn process_hero_commands (
     for hero_command in hero_commands_data.iter()
     {
         let cloned_data = hero_command.to_owned();
-        if let Some(atomic_time) = map.active_players.get(&cloned_data.player_id)
+        if let Some(atomic_time) = map.active_players.get(&cloned_data.hero_id)
         {
             atomic_time.store(current_time, std::sync::atomic::Ordering::Relaxed);
         }
@@ -62,12 +62,18 @@ pub async fn process_hero_commands (
                     },
             hero_command::HeroCommandInfo::Movement(movement_data) => 
                     {
+                        if !HeroEntity::is_alive(&map.heroes_status, hero_command.hero_id)
+                        {
+                            cli_log::info!("moving hero {} is dead, ignoring movement", hero_command.hero_id);
+                            continue;
+                        }
+
                         move_character(
                             &map,
                             tx_he_gameplay_longterm,
                             heros_summary,
                             current_time,
-                            cloned_data.player_id,
+                            cloned_data.hero_id,
                             movement_data.position.clone(),
                             movement_data.second_position.clone(),
                             movement_data.vertex_id,
@@ -77,49 +83,61 @@ pub async fn process_hero_commands (
                     },
             hero_command::HeroCommandInfo::SellItem(_faction, item_id, item_definition_id, inventory_type, amount) => 
                     {
-                        sell_item(&map, tx_he_gameplay_longterm, heros_summary, *item_id, *item_definition_id, *inventory_type, cloned_data.player_id, *amount).await
+                        sell_item(&map, tx_he_gameplay_longterm, heros_summary, *item_id, *item_definition_id, *inventory_type, cloned_data.hero_id, *amount).await
                     },
             hero_command::HeroCommandInfo::BuyItem(_faction, item_id, item_type, amount) => 
                     {
-                        buy_item(&map, tx_he_gameplay_longterm, heros_summary, *item_id, *item_type, cloned_data.player_id, *amount).await
+                        buy_item(&map, tx_he_gameplay_longterm, heros_summary, *item_id, *item_type, cloned_data.hero_id, *amount).await
                     },
             hero_command::HeroCommandInfo::UseItem(_faction, item_id, amount) => 
                     {
-                        use_item(&map, tx_he_gameplay_longterm, heros_summary, *item_id, cloned_data.player_id, *amount).await;
+                        use_item(&map, tx_he_gameplay_longterm, heros_summary, *item_id, cloned_data.hero_id, *amount).await;
                     },
             hero_command::HeroCommandInfo::EquipItem(equip_data) => 
                     {
-                        equip_item(&map, tx_he_gameplay_longterm, heros_summary, equip_data.item_id, equip_data.inventory_type, cloned_data.player_id, equip_data.current_slot,equip_data.new_slot).await;
+                        equip_item(&map, tx_he_gameplay_longterm, heros_summary, equip_data.item_id, equip_data.inventory_type, cloned_data.hero_id, equip_data.current_slot,equip_data.new_slot).await;
                     },
             hero_command::HeroCommandInfo::Respawn(respawn_tile) => 
                     {
-                        respawn(&map, tx_he_gameplay_longterm, heros_summary, cloned_data.player_id, respawn_tile.clone()).await;
+                        respawn(&map, tx_he_gameplay_longterm, heros_summary, cloned_data.hero_id, respawn_tile.clone()).await;
                     },
             hero_command::HeroCommandInfo::Action(action) => 
                     {
-                        set_action(&map, current_time, tx_he_gameplay_longterm, heros_summary, cloned_data.player_id, *action).await;
+                        set_action(&map, current_time, tx_he_gameplay_longterm, heros_summary, cloned_data.hero_id, *action).await;
                     },
             hero_command::HeroCommandInfo::Greet() => 
                     {
-                        greet(&map, heros_presentation_summary, cloned_data.player_id).await;
+                        greet(&map, heros_presentation_summary, cloned_data.hero_id).await;
                     },
             hero_command::HeroCommandInfo::ActivateBuff(card_id) =>
                     {
-                        activate_buff(&map, current_time, tx_he_gameplay_longterm, heros_summary, *card_id, cloned_data.player_id).await;
+                        activate_buff(&map, current_time, tx_he_gameplay_longterm, heros_summary, *card_id, cloned_data.hero_id).await;
                     },
             hero_command::HeroCommandInfo::IncreaseSkillRank(skill_id) =>
                     {
-                        increase_skill_rank(&map, tx_he_gameplay_longterm, heros_summary, cloned_data.player_id, *skill_id).await;
+                        increase_skill_rank(&map, tx_he_gameplay_longterm, heros_summary, cloned_data.hero_id, *skill_id).await;
                     },
-            hero_command::HeroCommandInfo::AttackCharacter(other_player_id, card_id, travel_time, active_effect, missed) => 
+            hero_command::HeroCommandInfo::AttackHero(target_hero_id, card_id, travel_time, active_effect, missed) =>
                     {
+                        if !HeroEntity::is_alive(&map.heroes_status, cloned_data.hero_id)
+                        {
+                            cli_log::info!("attacker hero {} is dead, ignoring cast", cloned_data.hero_id);
+                            continue;
+                        }
+
+                        if !HeroEntity::is_alive(&map.heroes_status, *target_hero_id)
+                        {
+                            cli_log::info!("target hero {} is dead, ignoring cast", target_hero_id);
+                            continue;
+                        }
+
                         let cast_time = map.definitions.cards.get(*card_id as usize).map_or(0, |c|c.cast_time);
 
                         let total_time = *travel_time as u64 + cast_time as u64;
                         let end_time = current_time + *travel_time as u64 + cast_time as u64;
                         if total_time == 0
                         {
-                            attack_character(
+                            attack_hero(
                                 &map,
                                 current_time,
                                 &server_state,
@@ -128,24 +146,24 @@ pub async fn process_hero_commands (
                                 attack_details_summary,
                                 rewards_summary,
                                 *card_id,
-                                cloned_data.player_id,
-                                *other_player_id,
+                                cloned_data.hero_id,
+                                *target_hero_id,
                                 *missed).await;
                         }
                         else 
                         {
                             cli_log::info!("------------ required time for hero attack {travel_time} {cast_time} current time: {current_time} {end_time} {card_id}");
                             let mut lock = delayed_hero_commands_lock.lock().await;
-                            let info = HeroCommandInfo::AttackCharacter(*other_player_id, *card_id, *travel_time, *active_effect, *missed);
-                            let character_action = HeroCommand { player_id: cloned_data.player_id, info };
+                            let info = HeroCommandInfo::AttackHero(*target_hero_id, *card_id, *travel_time, *active_effect, *missed);
+                            let character_action = HeroCommand { hero_id: cloned_data.hero_id, info };
                             lock.push((end_time, character_action));
                             drop(lock);
 
                             let attack = Attack
                             {
                                 id: (current_time % 10000) as u16,
-                                attacker_hero_id: cloned_data.player_id,
-                                target_hero_id: *other_player_id,
+                                attacker_hero_id: cloned_data.hero_id,
+                                target_hero_id: *target_hero_id,
                                 target_mob_id: 0,
                                 attacker_mob_id: 0,
                                 card_id: *card_id,
@@ -154,14 +172,14 @@ pub async fn process_hero_commands (
                                 battle_type: BATTLE_CHAR_CHAR,
                             };
 
-                            cli_log::info!("--- attack hero {} at {} effect", other_player_id, attack.required_time);
+                            cli_log::info!("--- attack hero {} at {} effect", target_hero_id, attack.required_time);
                             attacks_summary.push(attack);
                         }
 
                     },
             hero_command::HeroCommandInfo::Disconnect() => 
                     {
-                        disconnect(&map, tx_he_gameplay_longterm, heros_summary, cloned_data.player_id).await;
+                        disconnect(&map, tx_he_gameplay_longterm, heros_summary, cloned_data.hero_id).await;
                     },
         }
     }
@@ -189,9 +207,21 @@ pub async fn process_delayed_hero_commands(
     {
         match &hero_command.info 
         {
-            hero_command::HeroCommandInfo::AttackCharacter(other_character_id, card_id, _required_time, _active_effect, missed) => 
+            hero_command::HeroCommandInfo::AttackHero(target_hero_id, card_id, _required_time, _active_effect, missed) => 
             {
-                attack_character(
+                if !HeroEntity::is_alive(&map.heroes_status, hero_command.hero_id) 
+                {
+                    cli_log::info!("attacker hero {} is dead, ignoring cast", hero_command.hero_id);
+                    continue;
+                }
+
+                if !HeroEntity::is_alive(&map.heroes_status, *target_hero_id) 
+                {
+                    cli_log::info!("target hero {} is dead, ignoring cast", target_hero_id);
+                    continue;
+                }
+
+                attack_hero(
                     &map,
                     current_time,
                     &server_state,
@@ -200,8 +230,8 @@ pub async fn process_delayed_hero_commands(
                     attack_details_summary,
                     rewards_summary,
                     *card_id,
-                    hero_command.player_id,
-                    *other_character_id,
+                    hero_command.hero_id,
+                    *target_hero_id,
                     *missed).await;
             },
             _ => 
@@ -222,7 +252,7 @@ pub async fn use_item(
 {
     let item_definition = map.definitions.items.get(item_id as usize);
 
-    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     let hero_option = hero_entities.get_mut(&player_id);
 
     match (hero_option, item_definition) 
@@ -281,7 +311,7 @@ pub async fn equip_item(
     current_slot: u8,
     new_slot:u8)
 {
-    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     let hero_option = hero_entities.get_mut(&player_id);
 
     match hero_option 
@@ -325,7 +355,7 @@ pub async fn buy_item(
     player_id: u16,
     amount: u16)
 {
-    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     cli_log::info!("Buy item with id {item_definition_id}, item_type: {inventory_type}");
 
     let hero_option = hero_entities.get_mut(&player_id);
@@ -447,7 +477,7 @@ pub async fn sell_item(
     player_id: u16,
     amount: u16)
 {
-    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     let hero_option = hero_entities.get_mut(&player_id);
 
     if inventory_type == InventoryType::ITEMS 
@@ -547,7 +577,7 @@ pub async fn respawn(
     player_id: u16,
     respawn_tile_id: TetrahedronId)
 {
-    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     let hero_option = hero_entities.get_mut(&player_id);
 
     cli_log::info!("respawn {} to {}", player_id, respawn_tile_id.to_string());
@@ -572,6 +602,7 @@ pub async fn respawn(
         };
 
         *hero_entity = updated_hero_entity;
+        hero_entity.set_alive_flag(&map.heroes_status, true);
         tx_pe_gameplay_longterm.send(hero_entity.clone()).await.unwrap();
         heros_summary.push(hero_entity.clone_for_sending());
     }
@@ -591,7 +622,7 @@ pub async fn move_character(
     path: [u8;6],
 )
 {
-    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     let hero_option = hero_entities.get_mut(&player_id);
 
     let current_time_in_seconds = (current_time / 1000) as u32;
@@ -661,7 +692,7 @@ pub async fn set_action(
     action : u8
 )
 {
-    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     let hero_option = hero_entities.get_mut(&player_id);
 
     // cli_log::info!("set action {} {action}", player_id);
@@ -705,7 +736,7 @@ pub async fn greet(
     player_id: u16
 )
 {
-    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     let hero_option = hero_entities.get_mut(&player_id);
     if let Some(hero_entity) = hero_option 
     {
@@ -732,7 +763,7 @@ pub async fn activate_buff(
     player_id: u16)
 {
     // cli_log::info!("---- activate buff with card {card_id}");
-    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     if let Some(hero) = hero_entities.get_mut(&player_id)
     {
         let current_time_in_seconds = (current_time / 1000) as u32;
@@ -777,23 +808,23 @@ pub async fn activate_buff(
 }
 
 
-pub async fn attack_character(
+pub async fn attack_hero(
     map : &Arc<GameMap>,
     current_time: u64,
     _server_state: &Arc<ServerState>,
     tx_pe_gameplay_longterm : &GaiaSender<HeroEntity>,
-    characters_summary : &mut Vec<HeroEntity>,
+    heroes_summary : &mut Vec<HeroEntity>,
     attack_details_summary : &mut Vec<AttackResult>,
-    characters_rewards_summary : &mut Vec<HeroReward>,
+    heroes_rewards_summary : &mut Vec<HeroReward>,
     card_id : u32,
-    character_id: u16,
-    other_character_id:u16,
+    hero_id: u16,
+    target_hero_id:u16,
     missed: u8)
 {
-    let mut character_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
 
-    let attacker_option= character_entities.get(&character_id);
-    let defender_option= character_entities.get(&other_character_id);
+    let attacker_option= hero_entities.get(&hero_id);
+    let defender_option= hero_entities.get(&target_hero_id);
 
     let current_time_in_seconds = (current_time / 1000) as u32;
     if let (Some(attacker), Some(defender)) = (attacker_option, defender_option)
@@ -807,8 +838,10 @@ pub async fn attack_character(
         attacker.version += 1;
         defender.version += 1;
         
-        if defender.health <= 0 
+        if defender.health <= 0
         {
+            defender.set_alive_flag(&map.heroes_status, false);
+
             let base_xp = defender.level + 1;
             let factor = 1.1f32.powf((defender.level as i32 - attacker.level as i32).max(0) as f32);
             let xp = base_xp as f32 * factor;
@@ -823,17 +856,17 @@ pub async fn attack_character(
             };
             attacker.add_inventory_item(reward);
 
-            characters_rewards_summary.push(HeroReward
+            heroes_rewards_summary.push(HeroReward
             {
-                player_id: character_id,
+                player_id: hero_id,
                 item_id: 2,
                 amount: 1,
                 inventory_hash: attacker.inventory_version,
             });
 
-            characters_rewards_summary.push(HeroReward
+            heroes_rewards_summary.push(HeroReward
             {
-                player_id: character_id,
+                player_id: hero_id,
                 item_id: 5,
                 amount: xp as u16,
                 inventory_hash: attacker.inventory_version,
@@ -843,28 +876,28 @@ pub async fn attack_character(
         let attacker_stored = attacker.clone();
         let defender_stored = defender.clone();
 
-        if let Some(character) = character_entities.get_mut(&character_id)
+        if let Some(character) = hero_entities.get_mut(&hero_id)
         {
             *character = attacker;
         }
 
-        if let Some(character) = character_entities.get_mut(&other_character_id)
+        if let Some(character) = hero_entities.get_mut(&target_hero_id)
         {
             *character = defender;
         }
 
-        drop(character_entities);
+        drop(hero_entities);
 
-        characters_summary.push(attacker_stored.clone_for_sending());
-        characters_summary.push(defender_stored.clone_for_sending());
+        heroes_summary.push(attacker_stored.clone_for_sending());
+        heroes_summary.push(defender_stored.clone_for_sending());
 
         attack_details_summary.push(AttackResult
         {
             id: (current_time % 10000) as u16,
             card_id,
             attacker_mob_id: 0,
-            attacker_character_id: character_id,
-            target_character_id: other_character_id,
+            attacker_character_id: hero_id,
+            target_character_id: target_hero_id,
             target_mob_id: 0,
             battle_type: BATTLE_CHAR_CHAR,
             result: report.result,
@@ -883,7 +916,7 @@ pub async fn increase_skill_rank(
     player_id: u16,
     skill_id: u8)
 {
-    let mut hero_entities : tokio::sync::MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut hero_entities : tokio::sync::MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     let hero_option = hero_entities.get_mut(&player_id);
 
 
@@ -926,7 +959,7 @@ pub async fn disconnect(
     characters_summary : &mut Vec<HeroEntity>,
     character_id: u16)
 {
-    let mut character_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut character_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     let character_option = character_entities.get_mut(&character_id);
 
     if let Some(character_entity) = character_option

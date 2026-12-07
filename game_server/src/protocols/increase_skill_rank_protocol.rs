@@ -22,7 +22,7 @@ pub async fn process(data : &[u8], channel_player_tx : &GaiaSender<HeroCommand>)
 
     let command = HeroCommand
     {
-        player_id,
+        hero_id: player_id,
         info: HeroCommandInfo::IncreaseSkillRank(skill_id)
     };
 

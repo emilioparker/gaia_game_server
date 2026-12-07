@@ -41,7 +41,7 @@ pub async fn process(
 
         let command = HeroCommand
         {
-            player_id,
+            hero_id: player_id,
             info: HeroCommandInfo::EquipItem(EquipItemCommandData 
             {
                 faction,

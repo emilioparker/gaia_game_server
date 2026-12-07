@@ -27,7 +27,7 @@ pub async fn process_request(
     let _end = start + 1;
     let _faction = data[start];
 
-    let mut player_entities = map.character.lock().await;
+    let mut player_entities = map.heroes.lock().await;
     let player_option = player_entities.get_mut(&player_id);
 
     if let Some(player_entity) = player_option 

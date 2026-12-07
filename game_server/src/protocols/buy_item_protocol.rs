@@ -35,7 +35,7 @@ pub async fn process(
         let amount = u16::from_le_bytes(data[start..end].try_into().unwrap()); 
 
         let command = HeroCommand{
-            player_id,
+            hero_id: player_id,
             info: HeroCommandInfo::BuyItem(faction, item_id, item_type, amount)
         };
 

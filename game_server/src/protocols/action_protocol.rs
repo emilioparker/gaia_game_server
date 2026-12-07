@@ -30,7 +30,7 @@ pub async fn process(
 
     let character_command = HeroCommand
     {
-        player_id,
+        hero_id: player_id,
         info: HeroCommandInfo::Action(action)
     };
 

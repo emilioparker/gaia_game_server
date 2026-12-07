@@ -21,7 +21,7 @@ pub enum HeroCommandInfo
     Disconnect(),
     Movement(HeroMovement),
     Action(u8),
-    AttackCharacter(u16, u32, u32, u8, u8), // other_character_id, card_id, travel_time, effect
+    AttackHero(u16, u32, u32, u8, u8), // other_character_id, card_id, travel_time, effect
     Greet(),
     Respawn(TetrahedronId),
     SellItem(u8,u32, u32, u8, u16), // faction, item id, inventory type, amount
@@ -35,7 +35,7 @@ pub enum HeroCommandInfo
 #[derive(Debug, Clone)]
 pub struct HeroCommand 
 {
-    pub player_id : u16,
+    pub hero_id : u16,
     pub info : HeroCommandInfo
 }
 

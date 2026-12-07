@@ -33,7 +33,8 @@ pub struct GameMap
     pub mob_positions : HashMap<TetrahedronId, Arc<Mutex<HashSet<TetrahedronId>>>>,
     pub active_players: Arc<HashMap<u16, AtomicU64>>,
     pub logged_in_players: Vec<AtomicU64>,
-    pub character : Arc<Mutex<HashMap<u16, HeroEntity>>>,
+    pub heroes_status: Arc<HashMap<u16, AtomicU64>>,
+    pub heroes : Arc<Mutex<HashMap<u16, HeroEntity>>>,
     pub towers : Arc<Mutex<HashMap<TetrahedronId, TowerEntity>>>,
     pub kingdomes : Arc<Mutex<HashMap<TetrahedronId, KingdomEntity>>>,
 }
@@ -71,6 +72,7 @@ impl GameMap
         }
 
         let mut active_players_set = HashMap::<u16, AtomicU64>::new();
+        let mut heroes_status_set = HashMap::<u16, AtomicU64>::new();
         let mut logged_in_players_set : Vec<AtomicU64> = Vec::with_capacity(u16::MAX as usize);
         let mut last_id = 0u16;
 
@@ -80,6 +82,7 @@ impl GameMap
         {
             i = i + 1;
             active_players_set.insert(i, AtomicU64::new(0));
+            heroes_status_set.insert(i, AtomicU64::new(0));
             logged_in_players_set.push(AtomicU64::new(0));
         }
 
@@ -103,10 +106,11 @@ impl GameMap
             definitions,
             active_players: Arc::new(active_players_set),
             logged_in_players : logged_in_players_set,
+            heroes_status: Arc::new(heroes_status_set),
             regions : arc_regions,
             mobs: arc_mobs,
             mob_positions: arc_mob_positions,
-            character : Arc::new(Mutex::new(players)),
+            heroes : Arc::new(Mutex::new(players)),
             towers : Arc::new(Mutex::new(towers)),
             kingdomes : Arc::new(Mutex::new(kingdomes)),
             stored_regions: arc_stored_regions,

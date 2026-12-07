@@ -90,7 +90,7 @@ pub async fn process_movement(
 
     let character_command = HeroCommand
     {
-        player_id,
+        hero_id: player_id,
         info: HeroCommandInfo::Movement(action)
     };
 

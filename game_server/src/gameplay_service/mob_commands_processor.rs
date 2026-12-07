@@ -109,13 +109,19 @@ pub async fn process_mob_commands (
                 },
                 mob_command::MobCommand::CastFromHeroToMob(data) => 
                 {
+                    if !HeroEntity::is_alive(&map.heroes_status, data.hero_id)
+                    {
+                        cli_log::info!("hero {} is dead, ignoring cast from mob ", data.hero_id);
+                        continue;
+                    }
+
                     let cast_time = map.definitions.cards.get(data.card_id as usize).map_or(0, |c|c.cast_time);
                     let total_time = data.travel_time as u64 + cast_time as u64;
                     let end_time = current_time + data.travel_time as u64 + cast_time as u64;
 
                     if total_time == 0
                     {
-                        cast_mob_from_character(
+                        cast_from_hero_to_mob(
                             &map,
                             current_time,
                             &server_state,
@@ -173,13 +179,19 @@ pub async fn process_mob_commands (
                 },
                 mob_command::MobCommand::AttackFromMobToHero(data) => 
                 {
+                    if !HeroEntity::is_alive(&map.heroes_status, data.hero_id)
+                    {
+                        cli_log::info!("hero {} is dead, ignoring cast from mob ", data.hero_id);
+                        continue;
+                    }
+
                     let cast_time = map.definitions.cards.get(data.card_id as usize).map_or(0, |c|c.cast_time);
                     let total_time = data.time as u64 + cast_time as u64;
                     let end_time = current_time + data.time as u64 + cast_time as u64;
 
                     if total_time == 0
                     {
-                        cast_hero_from_mob(
+                        cast_from_mob_to_hero(
                             &map,
                             current_time,
                             &server_state,
@@ -267,7 +279,13 @@ pub async fn process_delayed_mob_commands (
             }
             mob_command::MobCommand::CastFromHeroToMob(data) => 
             {
-                cast_mob_from_character(
+                if !HeroEntity::is_alive(&map.heroes_status, data.hero_id)
+                {
+                    cli_log::info!("hero {} is dead, ignoring delayed cast to mob", data.hero_id);
+                    continue;
+                }
+
+                cast_from_hero_to_mob(
                     &map,
                     current_time,
                     &server_state,
@@ -286,7 +304,12 @@ pub async fn process_delayed_mob_commands (
             },
             mob_command::MobCommand::AttackFromMobToHero(data) => 
             {
-                cast_hero_from_mob(
+                if !HeroEntity::is_alive(&map.heroes_status, data.hero_id) 
+                {
+                    cli_log::info!("target hero {} is dead, ignoring cast from mob", data.hero_id);
+                    continue;
+                }
+                cast_from_mob_to_hero(
                     &map,
                     current_time,
                     &server_state,
@@ -613,7 +636,7 @@ pub async fn cast_mob_from_mob(
     }
 }
 
-pub async fn cast_mob_from_character(
+pub async fn cast_from_hero_to_mob(
     map : &Arc<GameMap>,
     current_time : u64,
     _server_state: &Arc<ServerState>,
@@ -637,7 +660,7 @@ pub async fn cast_mob_from_character(
         cli_log::error!("AttackMob:Invalid tile id for {mob_id} -> {mob_tile_id}");
         return;
     }
-    let mut character_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut character_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
     let character_attacker_option = character_entities.get(&character_id);
 
     let mob_region = map.get_mob_region_from_child(&mob_tile_id);
@@ -763,7 +786,7 @@ pub async fn cast_mob_from_character(
 }
 
 
-pub async fn cast_hero_from_mob(
+pub async fn cast_from_mob_to_hero(
     map : &Arc<GameMap>,
     current_time : u64,
     _server_state: &Arc<ServerState>,
@@ -785,7 +808,7 @@ pub async fn cast_hero_from_mob(
         cli_log::error!("AttackHeroFromMob:Invalid tile id for {mob_id} -> {mob_tile_id}");
         return;
     }
-    let mut character_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.character.lock().await;
+    let mut character_entities : tokio::sync:: MutexGuard<HashMap<u16, HeroEntity>> = map.heroes.lock().await;
 
     let character_defender_option = character_entities.get(&hero_id);
 
@@ -806,6 +829,8 @@ pub async fn cast_hero_from_mob(
 
         if defender.health <= 0 
         {
+            defender.set_alive_flag(&map.heroes_status, false);
+            
             let base_xp = defender.level + 1;
             let factor = 1.1f32.powf((defender.level as i32 - attacker.level as i32).max(0) as f32);
             let _xp = base_xp as f32 * factor;

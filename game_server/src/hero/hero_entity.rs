@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::atomic::AtomicU32;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
 
 use bson::oid::ObjectId;
 use rand::rngs::StdRng;
@@ -23,6 +25,9 @@ pub const HERO_ENTITY_SIZE: usize = 61;
 
 pub const DASH_FLAG : u8 = 0b00000001;
 pub const CHAT_FLAG : u8 = 0b00000010;
+
+// flags stored in GameMap::heroes_status
+pub const HERO_STATUS_ALIVE_FLAG : u64 = 0b1;
 
 
 pub struct InventoryType(pub u8);
@@ -417,6 +422,28 @@ impl HeroEntity
         {
             self.flags = self.flags & !flag;
         }
+    }
+
+    pub fn set_alive_flag(&self, heroes_status: &HashMap<u16, AtomicU64>, alive : bool)
+    {
+        if let Some(status) = heroes_status.get(&self.hero_id)
+        {
+            if alive
+            {
+                status.fetch_or(HERO_STATUS_ALIVE_FLAG, Ordering::Relaxed);
+            }
+            else
+            {
+                status.fetch_and(!HERO_STATUS_ALIVE_FLAG, Ordering::Relaxed);
+            }
+        }
+    }
+
+    pub fn is_alive(heroes_status: &HashMap<u16, AtomicU64>, hero_id : u16) -> bool
+    {
+        heroes_status
+            .get(&hero_id)
+            .map_or(false, |status| status.load(Ordering::Relaxed) & HERO_STATUS_ALIVE_FLAG != 0)
     }
 
     pub fn get_flag_value(&mut self, flag : u8) -> bool

@@ -408,11 +408,11 @@ pub async fn handle_create_hero(context: AppContext, mut req: Request<Body>) ->R
     player_entity.object_id = object_id;
 
     // add to players
-    let mut players = context.working_game_map.character.lock().await;
+    let mut players = context.working_game_map.heroes.lock().await;
     players.insert(new_id, player_entity.clone());
     drop(players);
 
-    let mut players = context.storage_game_map.character.lock().await;
+    let mut players = context.storage_game_map.heroes.lock().await;
     players.insert(new_id, player_entity);
 
     drop(players);
@@ -475,13 +475,13 @@ pub async fn handle_login_with_hero(context: AppContext, mut req: Request<Body>)
         return Err("player_token_not_valid".to_owned())
     }
 
-    let players = context.working_game_map.character.lock().await;
+    let heroes = context.working_game_map.heroes.lock().await;
 
-    if let Some(player) = players.get(&data.hero_id) 
+    if let Some(hero) = heroes.get(&data.hero_id) 
     {
-        cli_log::info!("player login {:?} vertex id {}", player, player.vertex_id);
+        cli_log::info!("player login {:?} vertex id {}", hero, hero.vertex_id);
 
-        cli_log::info!("position {:?} {}", player.position, player.health);
+        cli_log::info!("position {:?} {}", hero.position, hero.health);
         let current_time = std::time::SystemTime::now().duration_since(std::time::SystemTime::UNIX_EPOCH).unwrap();
         let session_id = current_time.as_secs();
 
@@ -489,11 +489,13 @@ pub async fn handle_login_with_hero(context: AppContext, mut req: Request<Body>)
 
         let session_bytes = u64::to_le_bytes(session_id); // 8 bytes
         output.extend_from_slice(&session_bytes);
-        let encoded_player_data = player.to_bytes();
+        let encoded_player_data = hero.to_bytes();
         output.extend_from_slice(&encoded_player_data);
-        pack_inventory(&mut output, &player.inventory, &player.card_inventory, &player.equipment_inventory, &player.skills, player.inventory_version);
+        pack_inventory(&mut output, &hero.inventory, &hero.card_inventory, &hero.equipment_inventory, &hero.skills, hero.inventory_version);
 
-        drop(players);
+        hero.set_alive_flag(&context.working_game_map.heroes_status, hero.health > 0);
+
+        drop(heroes);
 
         cli_log::info!("creating session id {} for {}", session_id, data.hero_id);
         let session = &context.working_game_map.logged_in_players[data.hero_id as usize];
@@ -586,7 +588,7 @@ pub async fn exchange_skill_points(context: AppContext, mut req: Request<Body>) 
     let data: ExchangeSkillPointsRequest = serde_json::from_slice(&data).unwrap();
     cli_log::info!("handling request {:?}", data);
     
-    let mut players = context.working_game_map.character.lock().await;
+    let mut players = context.working_game_map.heroes.lock().await;
 
     if let Some(player) = players.get_mut(&data.character_id) 
     {

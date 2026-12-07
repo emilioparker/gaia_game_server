@@ -6,7 +6,7 @@ pub async fn process(player_id:u16, channel_player_tx : &GaiaSender<HeroCommand>
 {
     let command = HeroCommand
     {
-        player_id,
+        hero_id: player_id,
         info: HeroCommandInfo::Disconnect()
     };
 

@@ -55,7 +55,7 @@ pub async fn process_respawn(
     cli_log::info!("regions: {} {} {}", region_1, region_2, region_3);
     let character_command = HeroCommand
     {
-        player_id,
+        hero_id: player_id,
         info: HeroCommandInfo::Respawn(tile_id)
     };
 
